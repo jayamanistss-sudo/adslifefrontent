@@ -1,21 +1,42 @@
+// Border/divider-driven table chrome (ReadymadeUI's Table component style:
+// no header background tint, a bottom border under the header, semibold
+// header text, subtle divider rows) instead of the previous background-
+// tinted header/rows — same AdsLife tokens throughout, just leaning on
+// borders for hierarchy rather than shaded fills.
 .ag-theme-quartz {
   --ag-font-family: 'Inter', sans-serif !important;
   --ag-font-size: 14px !important;
   --ag-background-color: var(--surface) !important;
-  --ag-header-background-color: rgba(249, 250, 251, 0.5) !important;
+  --ag-header-background-color: transparent !important;
   --ag-header-foreground-color: var(--text-muted) !important;
-  --ag-header-cell-font-weight: 600 !important;
+  --ag-header-cell-font-weight: 700 !important;
   --ag-header-cell-font-size: 12px !important;
   --ag-border-color: var(--border) !important;
   --ag-row-border-color: var(--border) !important;
-  --ag-row-hover-color: rgba(249, 250, 251, 0.5) !important;
-  --ag-selected-row-background-color: rgba(255, 98, 0, 0.08) !important;
+  --ag-row-hover-color: var(--surface-2) !important;
+  --ag-selected-row-background-color: rgba(255, 85, 0, 0.07) !important;
 }
 
 .dark .ag-theme-quartz {
-  --ag-header-background-color: var(--surface-2) !important;
   --ag-row-hover-color: var(--surface-2) !important;
-  --ag-selected-row-background-color: rgba(255, 98, 0, 0.15) !important;
+  --ag-selected-row-background-color: rgba(255, 85, 0, 0.14) !important;
+}
+
+// Google-console tables (Admin + Business consoles): medium-weight dark
+// header labels, Roboto, tonal hover/selection from the console tokens.
+[data-ui="console"] .ag-theme-quartz {
+  --ag-font-family: 'Roboto', 'Inter', sans-serif !important;
+  --ag-header-foreground-color: var(--text) !important;
+  --ag-header-cell-font-weight: 500 !important;
+  --ag-header-cell-font-size: 13px !important;
+  --ag-row-hover-color: var(--state-hover) !important;
+  --ag-selected-row-background-color: var(--primary-light) !important;
+  --ag-wrapper-border-radius: 12px !important;
+  --ag-checkbox-checked-color: var(--primary) !important;
+  --ag-accent-color: var(--primary) !important;
+}
+[data-ui="console"] .ag-theme-quartz .ag-cell {
+  font-family: 'Roboto', 'Inter', sans-serif;
 }
 
 .ag-layout-auto-height .ag-header {

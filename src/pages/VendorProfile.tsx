@@ -10,6 +10,7 @@ import { ErrorState, EmptyState } from '../components/ui/EmptyState';
 import { api, endpoints } from '../utils/api';
 import { useUserStore } from '../store/useUserStore';
 import { hasSpaSessionStarted } from '../utils/spaSession';
+import { useSeoMeta } from '../hooks/useSeoMeta';
 import type { Offer } from '../types';
 
 interface VendorPublic {
@@ -79,8 +80,14 @@ export default function VendorProfile() {
     const isAndroid = /Android/i.test(navigator.userAgent || '');
     const cameFromExternal = !hasSpaSessionStarted();
     if (isAndroid && cameFromExternal) {
+      // Carried through the Play Store install referrer for a user who
+      // doesn't have the app yet — captured by install_referrer_service.dart
+      // on first open post-install, so "scan → install → open" lands
+      // straight on this shop instead of dead-ending on the app's default
+      // screen (see that file for the read side of this same encoding).
+      const referrer = encodeURIComponent(`deeplink=shop_${vendorId}`);
       const fallback = encodeURIComponent(
-        'https://play.google.com/store/apps/details?id=com.adslife.adslife_mobile',
+        `https://play.google.com/store/apps/details?id=com.adslife.adslife_mobile&referrer=${referrer}`,
       );
       window.location.href =
         `intent://shop/${vendorId}#Intent;scheme=adslife;package=com.adslife.adslife_mobile;S.browser_fallback_url=${fallback};end`;
@@ -113,6 +120,20 @@ export default function VendorProfile() {
         .catch(() => {});
     }
   }, [vendorId, user?.id]);
+
+  useSeoMeta(vendor ? {
+    title: `${vendor.business_name} — ${humanize(vendor.category) || 'Local Deals'}${vendor.city ? ` in ${vendor.city}` : ''} | AdsLife`,
+    description: vendor.description
+      ? vendor.description.slice(0, 160)
+      : `Discover offers and deals from ${vendor.business_name}${vendor.city ? ` in ${vendor.city}` : ''} on AdsLife. ${vendor.offers?.length ?? 0} active offers, rated ${vendor.rating || 'new'}.`,
+    canonical: `https://adslife.in/shop/${vendor.id}`,
+    image: vendor.logo_url,
+    keywords: [vendor.business_name, humanize(vendor.category), vendor.city, 'local deals', 'vendor offers']
+      .filter(Boolean).join(', '),
+  } : {
+    title: 'AdsLife - Discover Local Offers & Deals | Earn Rewards',
+    description: "AdsLife is India's hyperlocal offer discovery platform. Find exclusive deals from local vendors, earn coins, climb the leaderboard, and win rewards.",
+  });
 
   const toggleFollow = async () => {
     if (!user) { toast.error('Login to follow vendors'); return; }

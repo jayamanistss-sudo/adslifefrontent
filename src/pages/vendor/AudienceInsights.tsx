@@ -174,7 +174,7 @@ export default function AudienceInsights() {
 
   const kpis = [
     { label: 'Views',      action: 'view',     value: data.totalImpressions?.toLocaleString() ?? '0', icon: Eye,         accent: '#3B82F6', locked: data.locked?.view_count },
-    { label: 'Clicks',     action: 'click',    value: data.totalClicks?.toLocaleString()       ?? '0', icon: MousePointer, accent: '#FF6200', locked: data.locked?.click_count },
+    { label: 'Clicks',     action: 'click',    value: data.totalClicks?.toLocaleString()       ?? '0', icon: MousePointer, accent: 'var(--primary)', locked: data.locked?.click_count },
     { label: 'Saves',      action: 'save',     value: data.totalSaves?.toLocaleString()        ?? '0', icon: Bookmark,     accent: '#F59E0B', locked: data.locked?.save_count },
     { label: 'Redeemed',   action: 'redeem',   value: data.totalRedemptions?.toLocaleString()   ?? '0', icon: Tag,          accent: '#10B981', locked: data.locked?.redeemed_count },
     { label: 'Followers',  action: 'follower', value: data.followersCount?.toLocaleString()     ?? '0', icon: Users,        accent: '#8B5CF6', locked: data.locked?.subscriber_count },

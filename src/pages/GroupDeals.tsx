@@ -38,6 +38,10 @@ export default function GroupDeals() {
           progressPercent:     parseInt(d.progress_percent),
           remaining:           parseInt(d.remaining),
           participantsPreview: d.participants_preview ?? [],
+          bundledOffers:       (d.bundled_offers ?? []).map((b: any) => ({
+            offerId: b.offer_id, title: b.title, imageUrl: b.image_url,
+            businessName: b.business_name, vendorId: b.vendor_id,
+          })),
         })));
       }
     }).finally(() => setLoading(false));
@@ -46,7 +50,7 @@ export default function GroupDeals() {
   useEffect(load, [city]);
 
   return (
-    <div className="w-full pb-20 sm:pb-6">
+    <div className="w-full pb-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-heading font-bold text-[var(--text)]">Group Deals 👥</h1>
         <select

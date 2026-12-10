@@ -68,7 +68,17 @@ export default function GroupDealCard({ deal, onJoined }: Props) {
 
       <div className="p-4">
         <h3 className="font-heading font-semibold text-[var(--text)] mb-1 line-clamp-1">{deal.title}</h3>
-        <p className="text-xs text-[var(--text-muted)] mb-3">{deal.businessName}</p>
+        <p className="text-xs text-[var(--text-muted)] mb-1">{deal.businessName}</p>
+
+        {deal.bundledOffers && deal.bundledOffers.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-2">
+            {deal.bundledOffers.map((b) => (
+              <span key={b.offerId} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                + {b.businessName}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Progress */}
         <div className="mb-3">

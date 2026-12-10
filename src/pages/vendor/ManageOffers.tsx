@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   Tag, Plus, Upload, X, Eye, MousePointer, Bookmark,
   ToggleLeft, ToggleRight, Pencil, ArrowLeft, Trash2, TrendingUp,
-  Sparkles, Globe, Loader2, ImageIcon, Copy, Zap,
+  Sparkles, Globe, Loader2, Copy, Zap,
 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
 import toast from 'react-hot-toast';
 
@@ -344,11 +345,13 @@ export default function ManageOffers() {
   const [aiWebsite, setAiWebsite]   = useState('');
   const [aiPrompt, setAiPrompt]     = useState('');
   const [aiLoading, setAiLoading]   = useState(false);
-  const [aiResult, setAiResult]     = useState<null | {
+  type AiSuggestion = {
     title: string; description: string; category: string;
     discount_percent: number; original_price: number; offer_price: number;
     coupon_code: string; image_url: string;
-  }>(null);
+  };
+  const [aiResults, setAiResults]   = useState<AiSuggestion[]>([]);
+  const [aiSelected, setAiSelected] = useState(0);
 
   const load = () => {
     setLoading(true);
@@ -448,14 +451,15 @@ export default function ManageOffers() {
     if (!aiWebsite.trim()) { toast.error('Enter your website URL'); return; }
     if (!aiPrompt.trim())  { toast.error('Describe the offer you want'); return; }
     setAiLoading(true);
-    setAiResult(null);
+    setAiResults([]);
+    setAiSelected(0);
     try {
       const res = await api.post('/vendor/ai-generate-offer', {
         website_url: aiWebsite.trim(),
         prompt: aiPrompt.trim(),
       });
       if (res.data.success) {
-        setAiResult(res.data.data);
+        setAiResults(res.data.data.suggestions ?? []);
       } else {
         toast.error(res.data.error ?? 'AI generation failed');
       }
@@ -467,19 +471,20 @@ export default function ManageOffers() {
   };
 
   const applyAiResult = () => {
-    if (!aiResult) return;
+    const chosen = aiResults[aiSelected];
+    if (!chosen) return;
     const today = new Date().toISOString().slice(0, 10);
     const in30  = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     setForm({
-      title:            aiResult.title,
-      description:      aiResult.description,
-      category:         aiResult.category,
-      image_url:        aiResult.image_url,
+      title:            chosen.title,
+      description:      chosen.description,
+      category:         chosen.category,
+      image_url:        chosen.image_url,
       images:           [],
-      discount_percent: String(aiResult.discount_percent),
-      original_price:   String(aiResult.original_price),
-      offer_price:      String(aiResult.offer_price),
-      coupon_code:      aiResult.coupon_code,
+      discount_percent: String(chosen.discount_percent),
+      original_price:   String(chosen.original_price),
+      offer_price:      String(chosen.offer_price),
+      coupon_code:      chosen.coupon_code,
       redeem_url:       '',
       max_redemptions:  '100',
       coins_required:   '0',
@@ -488,7 +493,8 @@ export default function ManageOffers() {
       is_active:        '1',
     });
     setAiOpen(false);
-    setAiResult(null);
+    setAiResults([]);
+    setAiSelected(0);
     setMode('create');
   };
 
@@ -742,7 +748,7 @@ export default function ManageOffers() {
               </span>
             </Link>
           ) : (
-            <button onClick={() => { setAiOpen(true); setAiResult(null); }} className="btn btn-secondary btn-sm">
+            <button onClick={() => { setAiOpen(true); setAiResults([]); setAiSelected(0); }} className="btn btn-secondary btn-sm">
               <Sparkles size={14} /> AI Generate
             </button>
           )}
@@ -754,25 +760,23 @@ export default function ManageOffers() {
 
       {/* AI Generate Modal */}
       {aiOpen && (
-        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setAiOpen(false); }}>
-          <div className="modal-content max-w-lg rounded-2xl shadow-2xl">
-            {/* Header */}
-            <div className="modal-header px-5 py-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
-                  <Sparkles size={15} className="text-white" />
-                </div>
-                <div>
-                  <h3 className="modal-title text-sm font-bold">AI Offer Generator</h3>
-                  <p className="text-xs text-[var(--text-muted)]">Free · powered by Pollinations AI</p>
-                </div>
-              </div>
-              <button onClick={() => setAiOpen(false)} className="modal-close">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="modal-body space-y-4">
+        <Modal
+          onClose={() => setAiOpen(false)}
+          maxWidth="max-w-lg"
+          contentClassName="rounded-2xl shadow-2xl"
+          title={
+            <span className="flex items-center gap-2">
+              <span className="tone tone-purple w-8 h-8 rounded-full">
+                <Sparkles size={15} />
+              </span>
+              <span>
+                <span className="block text-sm font-bold">AI Offer Generator</span>
+                <span className="block text-xs font-normal text-[var(--text-muted)]">Free · powered by Pollinations AI</span>
+              </span>
+            </span>
+          }
+        >
+            <div className="space-y-4">
               {/* Inputs */}
               <div>
                 <label className="label">Your Website URL</label>
@@ -800,39 +804,57 @@ export default function ManageOffers() {
                 />
               </div>
 
-              {/* AI Result Preview */}
-              {aiResult && (
-                <div className="rounded-xl border border-[var(--border)] overflow-hidden">
-                  {/* Generated image */}
-                  <div className="relative bg-[var(--surface-2)] aspect-[16/9] overflow-hidden">
-                    <img
-                      src={aiResult.image_url}
-                      alt="AI generated"
-                      className="w-full h-full object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                    />
-                    <div className="absolute top-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <ImageIcon size={10} /> AI Image
-                    </div>
-                  </div>
-                  <div className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="font-heading font-bold text-[var(--text)] text-sm leading-snug">{aiResult.title}</h4>
-                      <span className="badge badge-primary flex-shrink-0">{aiResult.discount_percent}% off</span>
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{aiResult.description}</p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <span className="badge badge-neutral text-[10px]">{aiResult.category}</span>
-                      {aiResult.coupon_code && <span className="badge badge-warning font-mono text-[10px]">{aiResult.coupon_code}</span>}
-                      <span className="text-xs text-[var(--text-muted)]">₹{aiResult.original_price} → <span className="text-[var(--primary)] font-semibold">₹{aiResult.offer_price}</span></span>
-                    </div>
-                  </div>
+              {/* AI Result Previews — pick one of several generated suggestions */}
+              {aiResults.length > 0 && (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">Pick a suggestion ({aiResults.length})</p>
+                  {aiResults.map((r, i) => {
+                    const active = i === aiSelected;
+                    return (
+                      <button
+                        type="button"
+                        key={i}
+                        onClick={() => setAiSelected(i)}
+                        className={`w-full text-left rounded-xl border overflow-hidden transition-colors ${
+                          active ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/25' : 'border-[var(--border)] hover:border-[var(--primary)]/40'
+                        }`}
+                      >
+                        <div className="flex gap-3 p-3">
+                          <div className="relative w-24 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--surface-2)]">
+                            <img
+                              src={r.image_url}
+                              alt="AI generated"
+                              className="w-full h-full object-cover"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-heading font-bold text-[var(--text)] text-sm leading-snug line-clamp-1">{r.title}</h4>
+                              <span className="badge badge-primary flex-shrink-0 text-[10px]">{r.discount_percent}% off</span>
+                            </div>
+                            <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">{r.description}</p>
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                              <span className="badge badge-neutral text-[10px]">{r.category}</span>
+                              {r.coupon_code && <span className="badge badge-warning font-mono text-[10px]">{r.coupon_code}</span>}
+                              <span className="text-xs text-[var(--text-muted)]">₹{r.original_price} → <span className="text-[var(--primary)] font-semibold">₹{r.offer_price}</span></span>
+                            </div>
+                          </div>
+                          <div className="flex-shrink-0 self-center">
+                            <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${active ? 'border-[var(--primary)] bg-[var(--primary)]' : 'border-[var(--border)]'}`}>
+                              {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
               {/* Actions */}
               <div className="flex gap-2 pt-1">
-                {aiResult ? (
+                {aiResults.length > 0 ? (
                   <>
                     <button onClick={handleAiGenerate} disabled={aiLoading} className="btn btn-secondary btn-sm flex-1">
                       <Sparkles size={13} /> Regenerate
@@ -852,8 +874,7 @@ export default function ManageOffers() {
                 )}
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {loading ? (

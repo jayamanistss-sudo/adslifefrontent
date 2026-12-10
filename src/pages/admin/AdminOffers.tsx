@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { Search, Eye, MousePointer, Bookmark, Trash2, Star, ToggleLeft, ToggleRight, Pencil, X, Save } from 'lucide-react';
+import { Search, Eye, MousePointer, Bookmark, Trash2, Star, ToggleLeft, ToggleRight, Pencil, Save } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { api, endpoints } from '../../utils/api';
 import toast from 'react-hot-toast';
-import { DataTable, Pagination } from "../../components";
+import { DataTable, Pagination, Modal } from "../../components";
 import { type ColDef } from "ag-grid-community";
 
 interface Category { slug: string; name: string; }
@@ -401,14 +400,21 @@ export default function AdminOffers() {
 
       {/* Edit Modal — previously admin could only toggle status, never fix
           a vendor's typo'd title or wrong price directly. */}
-      {editing && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-lg">
-            <div className="modal-header">
-              <h2 className="modal-title">Edit Offer</h2>
-              <button onClick={() => setEditing(null)} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-4">
+      {editing && (
+        <Modal
+          onClose={() => setEditing(null)}
+          maxWidth="max-w-lg"
+          title="Edit Offer"
+          footer={
+            <>
+              <button onClick={() => setEditing(null)} className="btn btn-secondary flex-1">Cancel</button>
+              <button onClick={saveEdit} disabled={saving} className="btn btn-primary flex-1">
+                <Save size={16} /> {saving ? 'Saving…' : 'Save'}
+              </button>
+            </>
+          }
+        >
+            <div className="space-y-4">
               <div>
                 <label className="modal-label">Title *</label>
                 <input
@@ -482,15 +488,7 @@ export default function AdminOffers() {
                 </div>
               </div>
             </div>
-            <div className="modal-footer">
-              <button onClick={() => setEditing(null)} className="btn btn-secondary flex-1">Cancel</button>
-              <button onClick={saveEdit} disabled={saving} className="btn btn-primary flex-1">
-                <Save size={16} /> {saving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </div>
   );

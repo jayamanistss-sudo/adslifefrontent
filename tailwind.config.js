@@ -5,12 +5,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary:  { DEFAULT: '#FF5500', 50: '#FFF3EE', 100: '#FFE6D9', 200: '#FFCBAD', 300: '#FFAB82', 400: '#FF7D40', 500: '#FF5500', 600: '#E24B00', 700: '#C94300', 800: '#A03600', 900: '#7A2800' },
-        accent:   { DEFAULT: '#00C48C', 50: '#E6FBF5', 100: '#C2F5E5', 500: '#00C48C', 600: '#00A876', 700: '#008C62' },
-        violet:   { DEFAULT: '#7C3AED', 50: '#F5F0FF', 100: '#EDE0FF', 500: '#7C3AED', 600: '#6D28D9', 700: '#5B21B6' },
-        warning:  { DEFAULT: '#F59E0B', 50: '#FFFBEB', 500: '#F59E0B', 600: '#D97706' },
-        danger:   { DEFAULT: '#EF4444', 50: '#FEF2F2', 500: '#EF4444', 600: '#DC2626' },
+        // DEFAULT/50 alias the same custom properties `.card`/`.btn`/etc. in
+        // index.css already use, so `bg-primary` and `bg-[var(--primary)]`
+        // stay in sync and both respond to `.dark` — previously these were
+        // separate hardcoded hex values that only `index.css`'s own classes
+        // picked up in dark mode, while `bg-primary-50`-style Tailwind
+        // classes stayed frozen at the light-mode color. Numeric ramp steps
+        // with no direct token (100-900 etc.) stay hardcoded — there's no
+        // single CSS var to derive a full shade ramp from.
+        primary:  { DEFAULT: 'var(--primary)', 50: 'var(--primary-light)', 100: '#FFE6D9', 200: '#FFCBAD', 300: '#FFAB82', 400: '#FF7D40', 500: 'var(--primary)', 600: '#E24B00', 700: '#C94300', 800: '#A03600', 900: '#7A2800' },
+        accent:   { DEFAULT: 'var(--accent)', 50: 'var(--accent-light)', 100: '#C2F5E5', 500: 'var(--accent)', 600: '#00A876', 700: '#008C62' },
+        // violet is this palette's Tailwind-side name for the --info/--info-light
+        // tokens (same #7C3AED hue) — index.css calls it "info", not "violet".
+        violet:   { DEFAULT: 'var(--info)', 50: 'var(--info-light)', 100: '#EDE0FF', 500: 'var(--info)', 600: '#6D28D9', 700: '#5B21B6' },
+        warning:  { DEFAULT: 'var(--warning)', 50: 'var(--warning-light)', 500: 'var(--warning)', 600: '#D97706' },
+        danger:   { DEFAULT: 'var(--danger)', 50: 'var(--danger-light)', 500: 'var(--danger)', 600: '#DC2626' },
+        // neutral's 0-950 ramp has no 1:1 token mapping (it's a fixed purple-
+        // tinted grayscale, not theme-toggle-aware) — prefer --surface-*/
+        // --border*/--text-* vars directly for anything that should shift
+        // with light/dark mode; this ramp stays as-is for one-off accents.
         neutral:  { 0: '#FFFFFF', 50: '#F8F5FF', 100: '#F0ECF9', 200: '#E4DDEF', 300: '#C9BFDF', 400: '#9B90C0', 500: '#6B5F8F', 600: '#4A4270', 700: '#342B52', 800: '#1D192E', 900: '#0F0D1A', 950: '#08070F' },
+        // Fixed "always dark" surface for sections that stay dark regardless
+        // of theme (e.g. SpotlightHero's `bg-dark` video/image backdrop) —
+        // deliberately NOT aliased to --bg/--surface, which flip with .dark.
         dark:     { DEFAULT: '#0E0B1E', surface: '#161324', border: '#251E3C', muted: '#5C5280' },
       },
       fontFamily: {

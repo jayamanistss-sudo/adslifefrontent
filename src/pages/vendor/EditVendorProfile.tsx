@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Store, Upload, X, MapPin, Search, LocateFixed } from 'lucide-react';
+import { Store, Upload, X, MapPin, Search, LocateFixed, ToggleRight, ToggleLeft, Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BackButton from '../../components/BackButton';
 import { api, endpoints } from '../../utils/api';
@@ -7,12 +7,36 @@ import toast from 'react-hot-toast';
 
 declare const L: any;
 
+interface DayHours { open: string; close: string; closed: boolean }
+type WeekHours = Record<string, DayHours>;
+
+const HOUR_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const HOUR_DAY_LABELS: Record<string, string> = {
+  mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday',
+  fri: 'Friday', sat: 'Saturday', sun: 'Sunday',
+};
+const DEFAULT_DAY_HOURS: DayHours = { open: '09:00', close: '21:00', closed: false };
+function defaultWeekHours(): WeekHours {
+  return Object.fromEntries(HOUR_DAYS.map((d) => [d, { ...DEFAULT_DAY_HOURS }])) as WeekHours;
+}
+
+function formatPlanExpiry(iso?: string | null): { label: string; daysLeft: number } | null {
+  if (!iso) return null;
+  const expires = new Date(iso);
+  if (Number.isNaN(expires.getTime())) return null;
+  const daysLeft = Math.ceil((expires.getTime() - Date.now()) / 86400000);
+  const label = expires.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return { label, daysLeft };
+}
+
 interface VendorProfile {
   business_name: string; category: string; description: string;
   address: string; city: string; phone: string; website: string;
   gst_number: string; logo_url: string; lat: number | null; lng: number | null;
   subscription_plan: string; plan_name: string; total_followers: number;
-  email: string; status: string;
+  email: string; status: string; allow_bundle_partner?: boolean;
+  hours?: WeekHours | null;
+  plan_expires_at?: string | null;
 }
 
 export default function EditVendorProfile() {
@@ -30,6 +54,8 @@ export default function EditVendorProfile() {
     business_name: '', category: 'general', description: '',
     address: '', city: '', phone: '', website: '', gst_number: '', logo_url: '',
     lat: '' as string, lng: '' as string,
+    allow_bundle_partner: false,
+    hours: defaultWeekHours(),
   });
   const [categories, setCategories] = useState<{ slug: string; name: string }[]>([]);
   const [search, setSearch] = useState('');
@@ -58,6 +84,10 @@ export default function EditVendorProfile() {
           logo_url:      p.logo_url      ?? '',
           lat:           p.lat != null   ? String(p.lat) : '',
           lng:           p.lng != null   ? String(p.lng) : '',
+          allow_bundle_partner: p.allow_bundle_partner ?? false,
+          // Merge onto defaults — a vendor may only have some days saved
+          // (e.g. set via a partial edit), never leave a day undefined.
+          hours: { ...defaultWeekHours(), ...(p.hours ?? {}) },
         });
       }
     }).catch((err) => {
@@ -254,6 +284,18 @@ export default function EditVendorProfile() {
           <div className="text-right">
             <span className="badge badge-accent">{profile.plan_name ?? profile.subscription_plan}</span>
             <div className="text-xs text-[var(--text-muted)] mt-1">{profile.total_followers} followers</div>
+            {(() => {
+              const expiry = formatPlanExpiry(profile.plan_expires_at);
+              if (!expiry) return null;
+              const soon = expiry.daysLeft <= 7;
+              return (
+                <div className={`text-xs mt-1 font-medium ${soon ? 'text-amber-600' : 'text-[var(--text-muted)]'}`}>
+                  {expiry.daysLeft > 0
+                    ? `Expires ${expiry.label} (${expiry.daysLeft}d left)`
+                    : `Plan expired ${expiry.label}`}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -355,6 +397,83 @@ export default function EditVendorProfile() {
           {form.lat && form.lng && (
             <p className="text-xs text-[var(--text-muted)] mt-1">Coordinates: {parseFloat(form.lat).toFixed(5)}, {parseFloat(form.lng).toFixed(5)}</p>
           )}
+        </div>
+
+        {/* Business Hours */}
+        <div className="card p-5">
+          <h3 className="font-heading font-semibold text-[var(--text)] mb-4 flex items-center gap-2">
+            <Clock3 size={16} /> Business Hours
+          </h3>
+          <div className="space-y-2.5">
+            {HOUR_DAYS.map((day) => {
+              const d = form.hours[day];
+              return (
+                <div key={day} className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+                  <span className="text-sm text-[var(--text-secondary)] w-24 flex-shrink-0">{HOUR_DAY_LABELS[day]}</span>
+                  {d.closed ? (
+                    <span className="text-xs text-[var(--text-muted)] italic flex-1">Closed</span>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        type="time"
+                        value={d.open}
+                        onChange={(e) => setForm((f) => ({ ...f, hours: { ...f.hours, [day]: { ...f.hours[day], open: e.target.value } } }))}
+                        className="input py-1.5 px-2 text-sm w-[110px]"
+                      />
+                      <span className="text-[var(--text-muted)] text-xs">to</span>
+                      <input
+                        type="time"
+                        value={d.close}
+                        onChange={(e) => setForm((f) => ({ ...f, hours: { ...f.hours, [day]: { ...f.hours[day], close: e.target.value } } }))}
+                        className="input py-1.5 px-2 text-sm w-[110px]"
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => {
+                      const current = f.hours[day];
+                      const opening = current.closed; // was closed, now toggling open
+                      // Re-opening a day that has no times set (e.g. never
+                      // configured, or emptied by an earlier "Closed" state)
+                      // needs real values — an open-now check treats a blank
+                      // open/close as still-closed, so the toggle would look
+                      // "on" but do nothing.
+                      const needsDefaults = opening && (!current.open || !current.close);
+                      return {
+                        ...f,
+                        hours: {
+                          ...f.hours,
+                          [day]: needsDefaults
+                            ? { ...DEFAULT_DAY_HOURS, closed: false }
+                            : { ...current, closed: !current.closed },
+                        },
+                      };
+                    })}
+                    className="flex-shrink-0"
+                  >
+                    {!d.closed
+                      ? <ToggleRight size={30} className="text-emerald-500" />
+                      : <ToggleLeft size={30} className="text-[var(--text-muted)]" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-[var(--text-muted)] mt-3">Customers can filter offers by "Open now" using these hours.</p>
+        </div>
+
+        {/* Group deal bundling opt-in */}
+        <div className="flex items-center justify-between p-4 card">
+          <div>
+            <p className="text-sm font-medium text-[var(--text)]">Allow bundle partnerships</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">Let nearby vendors add your offers into their group deals</p>
+          </div>
+          <button type="button" onClick={() => setForm((f) => ({ ...f, allow_bundle_partner: !f.allow_bundle_partner }))}>
+            {form.allow_bundle_partner
+              ? <ToggleRight size={34} className="text-emerald-500" />
+              : <ToggleLeft  size={34} className="text-[var(--text-muted)]" />}
+          </button>
         </div>
 
         <div className="flex gap-3">

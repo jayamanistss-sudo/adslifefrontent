@@ -15,7 +15,7 @@ interface ROIData {
 
 const fadeUp = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] as const } } };
 
-const FUNNEL_COLORS = ['#3B82F6', '#FF6200', '#F59E0B', '#8B5CF6'];
+const FUNNEL_COLORS = ['#3B82F6', 'var(--primary)', '#F59E0B', '#8B5CF6'];
 
 function TrendPill({ value }: { value: number }) {
   if (value > 0) return (
@@ -79,7 +79,7 @@ export default function ROICalculator() {
 
   const kpis = [
     { label: 'Impressions',   value: data.impressions.toLocaleString(), icon: Target,       trend: data.trends.impressions, accent: '#3B82F6' },
-    { label: 'Clicks',        value: data.clicks.toLocaleString(),      icon: MousePointer, trend: data.trends.clicks,      accent: '#FF6200' },
+    { label: 'Clicks',        value: data.clicks.toLocaleString(),      icon: MousePointer, trend: data.trends.clicks,      accent: 'var(--primary)' },
     { label: 'CTR',           value: `${data.ctr}%`,                   icon: TrendingUp,   trend: data.trends.clicks,      accent: '#10B981' },
     { label: 'Est. Revenue',  value: `₹${data.estimatedRevenue.toLocaleString()}`, icon: DollarSign, trend: data.trends.redemptions, accent: '#8B5CF6' },
   ];

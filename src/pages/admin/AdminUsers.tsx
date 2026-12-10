@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Ban, CheckCircle, Trash2, LogOut } from "lucide-react";
+import { Search, Ban, CheckCircle, Trash2, LogOut, MapPin, X } from "lucide-react";
 import BackButton from "../../components/BackButton";
 import { api, endpoints } from "../../utils/api";
 import toast from "react-hot-toast";
@@ -22,6 +22,7 @@ interface UserRow {
   login_count: number;
   interactions: number;
   follows: number;
+  referred_by_name: string | null;
 }
 
 
@@ -33,13 +34,16 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [city, setCity] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(30);
 
   const load = useCallback(() => {
     setLoading(true);
     api
-      .get(endpoints.adminUsers(search, status, limit, offset))
+      .get(endpoints.adminUsers(search, status, limit, offset, city, dateFrom, dateTo))
       .then((r) => {
         if (r.data.success) {
           setUsers(r.data.data.users);
@@ -47,11 +51,11 @@ export default function AdminUsers() {
         }
       })
       .finally(() => setLoading(false));
-  }, [search, status, limit, offset]);
+  }, [search, status, limit, offset, city, dateFrom, dateTo]);
 
   useEffect(() => {
     setOffset(0);
-  }, [search, status]);
+  }, [search, status, city, dateFrom, dateTo]);
 
   useEffect(() => {
     load();
@@ -108,6 +112,16 @@ export default function AdminUsers() {
           const u = params.data;
           if (!u) return null;
           return <span className="text-[var(--text-muted)] capitalize">{u.city || "–"}</span>;
+        },
+      },
+      {
+        headerName: "Referred By",
+        field: "referred_by_name",
+        flex: 1,
+        cellRenderer: (params: any) => {
+          const u = params.data;
+          if (!u) return null;
+          return <span className="text-[var(--text-muted)] truncate">{u.referred_by_name || "–"}</span>;
         },
       },
       {
@@ -228,34 +242,79 @@ export default function AdminUsers() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between mb-6">
-        <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
-          <input
-            className="input pl-8 w-full"
-            placeholder="Search name, email, city…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div className="flex flex-col gap-3 mb-6">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+            <input
+              className="input pl-8 w-full"
+              placeholder="Search name, email, city…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-1 bg-[var(--surface-2)] p-1 rounded-xl border border-[var(--border)] self-start sm:self-auto">
+            {[
+              { value: "", label: "All Users" },
+              { value: "active", label: "Active" },
+              { value: "banned", label: "Banned" },
+            ].map((tab) => (
+              <button
+                key={tab.value}
+                onClick={() => setStatus(tab.value)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
+                  status === tab.value
+                    ? "bg-[var(--surface)] text-[var(--text)] shadow-sm border border-[var(--border)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-1 bg-[var(--surface-2)] p-1 rounded-xl border border-[var(--border)] self-start sm:self-auto">
-          {[
-            { value: "", label: "All Users" },
-            { value: "active", label: "Active" },
-            { value: "banned", label: "Banned" },
-          ].map((tab) => (
+
+        {/* Location & date-range filters */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center flex-wrap">
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+            <input
+              className="input pl-8 w-full"
+              placeholder="Filter by location…"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-[var(--text-muted)] whitespace-nowrap">From</label>
+            <input
+              type="date"
+              className="input w-auto"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <label className="text-xs text-[var(--text-muted)] whitespace-nowrap">To</label>
+            <input
+              type="date"
+              className="input w-auto"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
+          {(city || dateFrom || dateTo) && (
             <button
-              key={tab.value}
-              onClick={() => setStatus(tab.value)}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
-                status === tab.value
-                  ? "bg-[var(--surface)] text-[var(--text)] shadow-sm border border-[var(--border)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
-              }`}
+              onClick={() => {
+                setCity("");
+                setDateFrom("");
+                setDateTo("");
+              }}
+              className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
             >
-              {tab.label}
+              <X size={12} /> Clear filters
             </button>
-          ))}
+          )}
         </div>
       </div>
 

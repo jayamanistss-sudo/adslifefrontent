@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Search, CheckCircle, XCircle, PauseCircle, Tag, Eye } from "lucide-react";
+import { Search, CheckCircle, XCircle, PauseCircle, Tag, Eye, MapPin, X } from "lucide-react";
 import BackButton from "../../components/BackButton";
 import { useNavigate } from "react-router-dom";
 import { api, endpoints } from "../../utils/api";
@@ -26,6 +26,7 @@ interface VendorRow {
   active_offers: number;
   total_views: number;
   total_clicks: number;
+  referred_by_name: string | null;
 }
 
 
@@ -38,6 +39,9 @@ export default function AdminVendors() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [plan, setPlan] = useState("");
+  const [city, setCity] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(30);
 
@@ -58,7 +62,7 @@ export default function AdminVendors() {
   const load = useCallback(() => {
     setLoading(true);
     api
-      .get(endpoints.adminVendors(search, status, plan, limit, offset))
+      .get(endpoints.adminVendors(search, status, plan, limit, offset, city, dateFrom, dateTo))
       .then((r) => {
         if (r.data.success) {
           setVendors(r.data.data.vendors);
@@ -66,13 +70,13 @@ export default function AdminVendors() {
         }
       })
       .finally(() => setLoading(false));
-  }, [search, status, plan, limit, offset]);
+  }, [search, status, plan, limit, offset, city, dateFrom, dateTo]);
 
   useEffect(() => {
     setOffset(0);
     setSelectedIds([]);
     setBulkPlan("");
-  }, [search, status, plan]);
+  }, [search, status, plan, city, dateFrom, dateTo]);
 
   useEffect(() => {
     load();
@@ -178,6 +182,16 @@ export default function AdminVendors() {
           const v = params.data;
           if (!v) return null;
           return <span className="text-[var(--text-muted)] capitalize">{v.city || "–"}</span>;
+        },
+      },
+      {
+        headerName: "Referred By",
+        field: "referred_by_name",
+        flex: 1,
+        cellRenderer: (params: any) => {
+          const v = params.data;
+          if (!v) return null;
+          return <span className="text-[var(--text-muted)] truncate">{v.referred_by_name || "–"}</span>;
         },
       },
       {
@@ -379,6 +393,49 @@ export default function AdminVendors() {
               {tab.label}
             </button>
           ))}
+        </div>
+
+        {/* Location & date-range filters */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center flex-wrap">
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+            <input
+              className="input pl-8 w-full"
+              placeholder="Filter by location…"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-[var(--text-muted)] whitespace-nowrap">From</label>
+            <input
+              type="date"
+              className="input w-auto"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <label className="text-xs text-[var(--text-muted)] whitespace-nowrap">To</label>
+            <input
+              type="date"
+              className="input w-auto"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
+          {(city || dateFrom || dateTo) && (
+            <button
+              onClick={() => {
+                setCity("");
+                setDateFrom("");
+                setDateTo("");
+              }}
+              className="flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+            >
+              <X size={12} /> Clear filters
+            </button>
+          )}
         </div>
       </div>
 

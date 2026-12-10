@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Plus, Pencil, Trash2, ToggleLeft, ToggleRight, Save, X,
   CreditCard, Image, Calendar, Tag, Database,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import BackButton from "../../components/BackButton";
+import { Modal } from "../../components/ui/Modal";
 import { api } from "../../utils/api";
 import { formatPlanPrice } from "../../utils/formatPlan";
 import { usePlansStore, type Plan } from "../../store/usePlansStore";
@@ -457,17 +457,21 @@ export default function AdminSubscriptions() {
       )}
 
       {/* ── Subscription Plan Modal ─────────────────────────────────────── */}
-      {editing && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-lg">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">{isNew ? "Add Plan" : "Edit Plan"}</h2>
-                <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-              </div>
-              <button onClick={closeEdit} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-4">
+      {editing && (
+        <Modal
+          onClose={closeEdit}
+          maxWidth="max-w-lg"
+          title={isNew ? "Add Plan" : "Edit Plan"}
+          footer={
+            <>
+              <button onClick={closeEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
+              <button onClick={savePlan} disabled={saving} className="btn btn-primary flex-1 py-2.5">
+                <Save size={16} /> {saving ? "Saving…" : "Save"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
               <div>
                 <label className="modal-label">Plan Name *</label>
                 <input type="text" value={editing.name ?? ""} onChange={(e) => { const name = e.target.value; setEditing((p) => ({ ...p, name, ...(isNew ? { slug: autoSlug(name) } : {}) })); }} className="input" placeholder="e.g. Growth" />
@@ -559,30 +563,26 @@ export default function AdminSubscriptions() {
                   {editing.is_active ? <ToggleRight size={36} className="text-green-500" /> : <ToggleLeft size={36} className="text-[var(--text-muted)]" />}
                 </button>
               </div>
-            </div>
-            <div className="modal-footer">
-              <button onClick={closeEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
-              <button onClick={savePlan} disabled={saving} className="btn btn-primary flex-1 py-2.5">
-                <Save size={16} /> {saving ? "Saving…" : "Save"}
-              </button>
-            </div>
           </div>
-        </div>,
-        document.body
+        </Modal>
       )}
 
       {/* ── Banner Plan Modal ───────────────────────────────────────────── */}
-      {bannerEditing && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-lg">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">{bannerIsNew ? "Add Banner Plan" : "Edit Banner Plan"}</h2>
-                <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-              </div>
-              <button onClick={closeBannerEdit} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-4">
+      {bannerEditing && (
+        <Modal
+          onClose={closeBannerEdit}
+          maxWidth="max-w-lg"
+          title={bannerIsNew ? "Add Banner Plan" : "Edit Banner Plan"}
+          footer={
+            <>
+              <button onClick={closeBannerEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
+              <button onClick={saveBannerPlan} disabled={bannerSaving} className="btn btn-primary flex-1 py-2.5">
+                <Save size={16} /> {bannerSaving ? "Saving…" : "Save"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
               {/* Name */}
               <div>
                 <label className="modal-label">Plan Name *</label>
@@ -625,64 +625,50 @@ export default function AdminSubscriptions() {
                   </button>
                 </div>
               )}
-            </div>
-            <div className="modal-footer">
-              <button onClick={closeBannerEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
-              <button onClick={saveBannerPlan} disabled={bannerSaving} className="btn btn-primary flex-1 py-2.5">
-                <Save size={16} /> {bannerSaving ? "Saving…" : "Save"}
-              </button>
-            </div>
           </div>
-        </div>,
-        document.body
+        </Modal>
       )}
 
       {/* ── Subscription Delete Confirm ─────────────────────────────────── */}
-      {deleteId && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-sm">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">Delete Plan?</h2>
-                <span className="block w-8 h-[2.5px] bg-red-500 rounded-full mt-1" />
-              </div>
-              <button onClick={() => setDeleteId(null)} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-3">
-              <p className="text-sm text-[var(--text)] font-semibold">Delete "{plans.find(p => p.id === deleteId)?.name}"?</p>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">Plans used by existing vendor applications cannot be deleted.</p>
-            </div>
-            <div className="modal-footer">
+      {deleteId && (
+        <Modal
+          onClose={() => setDeleteId(null)}
+          maxWidth="max-w-sm"
+          title="Delete Plan?"
+          titleAccentClassName="bg-red-500"
+          footer={
+            <>
               <button onClick={() => setDeleteId(null)} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
               <button onClick={confirmDeletePlan} className="btn bg-red-500 hover:bg-red-600 text-white flex-1 py-2.5">Delete</button>
-            </div>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--text)] font-semibold">Delete "{plans.find(p => p.id === deleteId)?.name}"?</p>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">Plans used by existing vendor applications cannot be deleted.</p>
           </div>
-        </div>,
-        document.body
+        </Modal>
       )}
 
       {/* ── Banner Delete Confirm ───────────────────────────────────────── */}
-      {bannerDeleteId && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-sm">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">Delete Banner Plan?</h2>
-                <span className="block w-8 h-[2.5px] bg-red-500 rounded-full mt-1" />
-              </div>
-              <button onClick={() => setBannerDeleteId(null)} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-3">
-              <p className="text-sm text-[var(--text)] font-semibold">Delete "{bannerPlans.find(p => p.id === bannerDeleteId)?.name}"?</p>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">This will remove the pricing tier from the vendor banner request form.</p>
-            </div>
-            <div className="modal-footer">
+      {bannerDeleteId && (
+        <Modal
+          onClose={() => setBannerDeleteId(null)}
+          maxWidth="max-w-sm"
+          title="Delete Banner Plan?"
+          titleAccentClassName="bg-red-500"
+          footer={
+            <>
               <button onClick={() => setBannerDeleteId(null)} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
               <button onClick={confirmDeleteBanner} className="btn bg-red-500 hover:bg-red-600 text-white flex-1 py-2.5">Delete</button>
-            </div>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--text)] font-semibold">Delete "{bannerPlans.find(p => p.id === bannerDeleteId)?.name}"?</p>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">This will remove the pricing tier from the vendor banner request form.</p>
           </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </div>
   );

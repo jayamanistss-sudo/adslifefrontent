@@ -7,9 +7,13 @@ import { useState } from 'react';
 
 interface Props {
   readonly label?: string;
+  // Only meaningful when this Google sign-in creates a brand-new account —
+  // the backend applies it exactly like register()'s ref field, and no-ops
+  // for an existing user logging back in through this same button.
+  readonly refCode?: string;
 }
 
-export default function GoogleAuthButton({ label = 'Continue with Google' }: Props) {
+export default function GoogleAuthButton({ label = 'Continue with Google', refCode }: Props) {
   const { setUser } = useUserStore();
   const navigate    = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -19,13 +23,17 @@ export default function GoogleAuthButton({ label = 'Continue with Google' }: Pro
     onSuccess: async (tokenResponse) => {
       setLoading(true);
       try {
-        const res = await api.post(endpoints.googleAuth, { access_token: tokenResponse.access_token });
+        const res = await api.post(endpoints.googleAuth, {
+          access_token: tokenResponse.access_token,
+          ...(refCode ? { ref: refCode } : {}),
+        });
         if (res.data.success) {
           const { user, is_new } = res.data.data;
           setUser({
             id: user.id, name: user.name, email: user.email,
             streakDays: Number.parseInt(user.streak_days) || 0,
             role: user.role, adminRole: user.admin_role ?? null, city: user.city,
+            phone: user.phone ?? undefined,
             lat: user.lat ? Number.parseFloat(user.lat) : undefined,
             lng: user.lng ? Number.parseFloat(user.lng) : undefined,
             avatarUrl: user.avatar_url ?? undefined,

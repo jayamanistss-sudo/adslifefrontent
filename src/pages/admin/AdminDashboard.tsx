@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Store, ShieldAlert, LifeBuoy, Image, Users, TrendingUp,
   Tag, Bell, ArrowUpRight, ArrowDownRight, Minus,
-  Activity, DollarSign, Star,
+  Activity, DollarSign, Star, ChevronRight,
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { motion } from 'framer-motion';
@@ -33,32 +33,14 @@ const containerVariants: Variants = {
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 15 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { type: 'spring', stiffness: 280, damping: 22 }
-  }
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.2, ease: 'easeOut' } },
 };
 
 function TrendChip({ v }: { v: number }) {
-  if (v > 0) return (
-    <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border"
-      style={{ color: 'var(--accent)', background: 'var(--accent-light)', borderColor: 'rgba(16,185,129,0.25)' }}>
-      <ArrowUpRight size={12} />+{v}%
-    </span>
-  );
-  if (v < 0) return (
-    <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border"
-      style={{ color: 'var(--danger)', background: 'var(--danger-light)', borderColor: 'rgba(239,68,68,0.25)' }}>
-      <ArrowDownRight size={12} />{v}%
-    </span>
-  );
-  return (
-    <span className="flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] bg-[var(--surface-2)] px-2.5 py-1 rounded-full border border-[var(--border)]">
-      <Minus size={12} />0%
-    </span>
-  );
+  if (v > 0) return <span className="badge badge-accent"><ArrowUpRight size={12} />+{v}%</span>;
+  if (v < 0) return <span className="badge badge-danger"><ArrowDownRight size={12} />{v}%</span>;
+  return <span className="badge badge-neutral"><Minus size={12} />0%</span>;
 }
 
 export default function AdminDashboard() {
@@ -98,11 +80,11 @@ export default function AdminDashboard() {
   const signupData = (stats?.daily_signups ?? []).map((d) => ({ day: d.d.slice(5), users: Number(d.cnt) }));
 
   const pendingAlerts = stats ? [
-    { label: 'Vendor Requests', count: stats.pending.vendors,    to: '/admin/vendor-requests', gradient: 'from-amber-400 to-primary-400',   icon: Store },
-    { label: 'Support Tickets', count: stats.pending.tickets,    to: '/admin/support-tickets', gradient: 'from-sky-400 to-blue-500',       icon: LifeBuoy },
-    { label: 'Banner Ads',      count: stats.pending.banners,    to: '/admin/banner-ads',      gradient: 'from-violet-400 to-purple-600',  icon: Image },
-    { label: 'Spotlights',      count: stats.pending.spotlights, to: '/admin/spotlight',       gradient: 'from-pink-400 to-rose-500',      icon: Star },
-    { label: 'Fraud Flags',     count: stats.pending.fraud,      to: '/admin/fraud',           gradient: 'from-red-500 to-rose-600',       icon: ShieldAlert },
+    { label: 'Vendor requests', count: stats.pending.vendors,    to: '/admin/vendor-requests', tone: 'tone-amber',  icon: Store },
+    { label: 'Support tickets', count: stats.pending.tickets,    to: '/admin/support-tickets', tone: 'tone-blue',   icon: LifeBuoy },
+    { label: 'Banner ads',      count: stats.pending.banners,    to: '/admin/banner-ads',      tone: 'tone-purple', icon: Image },
+    { label: 'Spotlights',      count: stats.pending.spotlights, to: '/admin/spotlight',       tone: 'tone-pink',   icon: Star },
+    { label: 'Fraud flags',     count: stats.pending.fraud,      to: '/admin/fraud',           tone: 'tone-red',    icon: ShieldAlert },
   ] : [];
 
   return (
@@ -110,70 +92,60 @@ export default function AdminDashboard() {
       initial="hidden"
       animate="show"
       variants={containerVariants}
-      className="max-w-7xl mx-auto pb-12 px-4 sm:px-6"
+      className="max-w-7xl mx-auto pb-12"
     >
       {/* Page header */}
-      <div className="page-header mb-8 mt-2 flex justify-between items-end">
+      <div className="page-header flex justify-between items-end">
         <div>
-          <h1 className="page-title text-3xl font-extrabold tracking-tight">
-            Super <span className="gradient-text">Admin Dashboard</span>
-          </h1>
-          <p className="page-subtitle text-sm text-[var(--text-secondary)] mt-1">Platform overview & operations management · AdsLife</p>
+          <h1 className="page-title">Dashboard</h1>
+          <p className="page-subtitle">Platform overview and operations</p>
         </div>
         {stats && (
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold shadow-sm flex-shrink-0 border"
-            style={{ background: 'var(--accent-light)', borderColor: 'rgba(16,185,129,0.25)', color: 'var(--accent)' }}>
-            <span className="w-2.5 h-2.5 rounded-full animate-pulse" style={{ background: 'var(--accent)' }}></span>
-            <span>{stats.users.today_active.toLocaleString()} interactions today</span>
-          </div>
+          <span className="badge badge-accent text-[0.8125rem] px-3 py-1">
+            <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+            {stats.users.today_active.toLocaleString()} interactions today
+          </span>
         )}
       </div>
 
       {/* KPI cards */}
-      <motion.div variants={containerVariants} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+      <motion.div variants={containerVariants} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {[
-          { label: 'Total Users',   value: stats?.totals.users,        icon: Users,      gradient: 'from-blue-500 to-indigo-600' },
-          { label: 'Vendors',       value: stats?.totals.vendors,      icon: Store,      gradient: 'from-emerald-400 to-teal-600' },
-          { label: 'Active Offers', value: stats?.totals.offers,       icon: Tag,        gradient: 'from-amber-400 to-primary-400' },
-          { label: 'Interactions',  value: stats?.totals.interactions, icon: Activity,   gradient: 'from-purple-500 to-indigo-500' },
-          { label: 'Revenue',       value: stats ? `₹${stats.totals.revenue.toLocaleString()}` : '–', icon: DollarSign, gradient: 'from-primary to-red-600' },
-          { label: 'New Users/mo',  value: stats?.users.this_month,    icon: TrendingUp, gradient: 'from-cyan-400 to-blue-500' },
-        ].map(({ label, value, icon: Icon, gradient }) => (
-          <motion.div
-            key={label}
-            variants={cardVariants}
-            className="stat-card stat-card-grand card-hover justify-between"
-            whileHover={{ borderColor: 'rgba(255,98,0,0.25)' }}
-          >
-            <div className={`stat-card-icon mb-3 bg-gradient-to-br ${gradient} text-white shadow-md`}>
-              <Icon size={18} />
+          { label: 'Total users',   value: stats?.totals.users,        icon: Users,      tone: 'tone-blue' },
+          { label: 'Vendors',       value: stats?.totals.vendors,      icon: Store,      tone: 'tone-green' },
+          { label: 'Active offers', value: stats?.totals.offers,       icon: Tag,        tone: 'tone-orange' },
+          { label: 'Interactions',  value: stats?.totals.interactions, icon: Activity,   tone: 'tone-purple' },
+          { label: 'Revenue',       value: stats ? `₹${stats.totals.revenue.toLocaleString()}` : '–', icon: DollarSign, tone: 'tone-green' },
+          { label: 'New users / mo',value: stats?.users.this_month,    icon: TrendingUp, tone: 'tone-cyan' },
+        ].map(({ label, value, icon: Icon, tone }) => (
+          <motion.div key={label} variants={cardVariants} className="card p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <div className={`tone ${tone} w-8 h-8 rounded-full`}>
+                <Icon size={16} />
+              </div>
+              <span className="text-sm text-[var(--text-secondary)] truncate">{label}</span>
             </div>
-            <div>
-              <div className="stat-value">
-                {loading ? (
-                  <div className="h-6 w-16 skeleton my-1" />
-                ) : typeof value === 'number' ? (
-                  value.toLocaleString()
-                ) : (
-                  value ?? '–'
-                )}
-              </div>
-              <div className="text-[11px] font-bold tracking-wider text-[var(--text-secondary)] uppercase mt-1">
-                {label}
-              </div>
+            <div className="stat-value">
+              {loading ? (
+                <div className="h-7 w-16 skeleton my-1" />
+              ) : typeof value === 'number' ? (
+                value.toLocaleString()
+              ) : (
+                value ?? '–'
+              )}
             </div>
           </motion.div>
         ))}
       </motion.div>
 
       {/* Main Charts & Demographics Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         {/* Signups chart */}
-        <motion.div variants={cardVariants} className="card p-6 lg:col-span-2">
-          <div className="flex items-center justify-between mb-6">
+        <motion.div variants={cardVariants} className="card p-5 lg:col-span-2">
+          <div className="flex items-center justify-between mb-5">
             <div>
-              <h3 className="font-heading font-bold text-base text-[var(--text)]">User Registration</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Platform growth over the last 7 days</p>
+              <h3 className="text-base font-medium text-[var(--text)]">User registrations</h3>
+              <p className="text-sm text-[var(--text-secondary)] mt-0.5">Last 7 days</p>
             </div>
             {stats && <TrendChip v={stats.users.growth_pct} />}
           </div>
@@ -203,8 +175,8 @@ export default function AdminDashboard() {
                   contentStyle={{ 
                     background: 'var(--surface)', 
                     border: '1px solid var(--border)', 
-                    borderRadius: '1rem', 
-                    boxShadow: '0 10px 30px -5px rgba(0,0,0,0.1)', 
+                    borderRadius: '8px', 
+                    boxShadow: 'var(--elev-2)', 
                     fontSize: '0.75rem',
                     color: 'var(--text)'
                   }} 
@@ -214,8 +186,8 @@ export default function AdminDashboard() {
                   dataKey="users" 
                   stroke="var(--primary)" 
                   fill="url(#signupGrad)" 
-                  strokeWidth={2.5} 
-                  dot={{ r: 4, stroke: 'var(--primary)', strokeWidth: 1.5, fill: 'var(--surface)' }} 
+                  strokeWidth={2} 
+                  dot={{ r: 3, stroke: 'var(--primary)', strokeWidth: 1.5, fill: 'var(--surface)' }} 
                   activeDot={{ r: 6, stroke: 'var(--primary)', strokeWidth: 2, fill: 'var(--surface)' }}
                   name="New Users" 
                 />
@@ -225,36 +197,32 @@ export default function AdminDashboard() {
         </motion.div>
 
         {/* Role breakdown */}
-        <motion.div variants={cardVariants} className="card p-6 flex flex-col justify-between">
+        <motion.div variants={cardVariants} className="card p-5 flex flex-col justify-between">
           <div>
-            <h3 className="font-heading font-bold text-base text-[var(--text)] mb-1">User Demographics</h3>
-            <p className="text-xs text-[var(--text-muted)] mb-6">User role distribution analysis</p>
+            <h3 className="text-base font-medium text-[var(--text)] mb-0.5">Users by role</h3>
+            <p className="text-sm text-[var(--text-secondary)] mb-5">Share of all accounts</p>
             {stats ? (
               <div className="space-y-4">
                 {Object.entries(stats.users.role_breakdown).map(([role, cnt]) => {
                   const pct = Math.round(cnt / (stats.totals.users || 1) * 100);
-                  const barGradient: Record<string, string> = { 
-                    user: 'from-blue-400 to-indigo-500', 
-                    vendor: 'from-emerald-400 to-teal-500', 
-                    admin: 'from-rose-400 to-red-600' 
-                  };
-                  const bulletColor: Record<string, string> = {
-                    user: 'bg-blue-500',
-                    vendor: 'bg-emerald-500',
-                    admin: 'bg-red-500'
+                  const roleColor: Record<string, string> = {
+                    user: '#1A73E8',
+                    vendor: '#1E8E3E',
+                    admin: '#D93025',
                   };
                   return (
                     <div key={role} className="group">
                       <div className="flex justify-between text-xs mb-1.5">
-                        <span className="capitalize font-semibold text-[var(--text)] flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${bulletColor[role] ?? 'bg-gray-400'}`}></span>
+                        <span className="capitalize text-sm text-[var(--text)] flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full" style={{ background: roleColor[role] ?? '#80868B' }}></span>
                           {role}s
                         </span>
-                        <span className="text-[var(--text-secondary)] font-medium">{cnt} ({pct}%)</span>
+                        <span className="text-sm text-[var(--text-secondary)]">{cnt} ({pct}%)</span>
                       </div>
-                      <div className="h-2.5 bg-[var(--surface-2)] rounded-full overflow-hidden">
+                      <div className="h-1.5 bg-[var(--surface-3)] rounded-full overflow-hidden">
                         <motion.div 
-                          className={`h-full rounded-full bg-gradient-to-r ${barGradient[role] ?? 'from-gray-400 to-gray-500'}`} 
+                          className="h-full rounded-full"
+                          style={{ background: roleColor[role] ?? '#80868B' }} 
                           initial={{ width: 0 }}
                           animate={{ width: `${pct}%` }}
                           transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -282,42 +250,28 @@ export default function AdminDashboard() {
       </div>
 
       {/* Pending actions section */}
-      <h2 className="font-heading font-bold text-[var(--text)] text-base mb-4 flex items-center gap-2">
-        <Activity size={18} className="text-[var(--primary)]" /> Pending Tasks & Reviews
-      </h2>
-      <motion.div variants={containerVariants} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
-        {pendingAlerts.map(({ label, count, to, gradient, icon: Icon }) => {
+      <h2 className="text-base font-medium text-[var(--text)] mb-3">Needs attention</h2>
+      <motion.div variants={containerVariants} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
+        {pendingAlerts.map(({ label, count, to, tone, icon: Icon }) => {
           const hasActions = count > 0;
           return (
             <MotionLink
               key={to}
               to={to}
               variants={cardVariants}
-              className={`stat-card stat-card-grand card-hover relative overflow-hidden justify-between ${
-                hasActions ? 'border-[rgba(239,68,68,0.35)]' : ''
-              }`}
-              whileHover={{ borderColor: hasActions ? 'rgba(239,68,68,0.4)' : 'rgba(255,98,0,0.25)' }}
+              className="card card-hover p-4 flex flex-col gap-2"
             >
-              {hasActions && (
-                <span className="absolute top-0 right-0 w-3.5 h-3.5 rounded-bl-xl border-l border-b border-[var(--surface)]" style={{ background: 'var(--danger)' }} />
-              )}
-              <div className="flex items-center justify-between mb-4">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center bg-gradient-to-br ${gradient} text-white shadow-md`}>
+              <div className="flex items-center justify-between">
+                <div className={`tone ${tone} w-8 h-8 rounded-full`}>
                   <Icon size={16} />
                 </div>
-                {hasActions ? (
-                  <span className="badge badge-danger badge-shine animate-pulse">{count} pending</span>
-                ) : (
-                  <span className="badge badge-neutral text-[10px]">0</span>
-                )}
+                {hasActions
+                  ? <span className="badge badge-danger">{count} pending</span>
+                  : <span className="badge badge-neutral">All clear</span>}
               </div>
-              <div>
-                <div className="stat-value text-2xl">
-                  {count}
-                </div>
-                <div className="text-xs font-bold text-[var(--text-secondary)] mt-1 truncate">
-                  {label}
-                </div>
+              <div className="stat-value">{count}</div>
+              <div className="text-sm text-[var(--text-secondary)] truncate flex items-center gap-1">
+                {label} <ChevronRight size={14} className="opacity-60" />
               </div>
             </MotionLink>
           );
@@ -325,17 +279,17 @@ export default function AdminDashboard() {
       </motion.div>
 
       {/* Recents row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
         {/* Recent users */}
-        <motion.div variants={cardVariants} className="card p-6">
-          <div className="flex items-center justify-between mb-6">
+        <motion.div variants={cardVariants} className="card p-5">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-heading font-bold text-base text-[var(--text)]">Newly Joined Users</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Most recent platform signups</p>
+              <h3 className="text-base font-medium text-[var(--text)]">New users</h3>
+              <p className="text-sm text-[var(--text-secondary)] mt-0.5">Most recent sign-ups</p>
             </div>
             {stats && stats.totals.users > (stats.recent_users?.length ?? 0) && (
-              <Link to="/admin/users" className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1 hover:opacity-80 transition-opacity">
-                View all <ArrowUpRight size={13} />
+              <Link to="/admin/users" className="btn btn-ghost btn-sm text-[var(--primary)]">
+                View all
               </Link>
             )}
           </div>
@@ -347,18 +301,18 @@ export default function AdminDashboard() {
                   vendor: 'badge-accent',
                   user: 'badge-primary'
                 };
-                const initialBg: Record<string, string> = {
-                  admin: 'from-red-400 to-rose-500',
-                  vendor: 'from-emerald-400 to-teal-500',
-                  user: 'from-blue-400 to-indigo-500'
+                const initialTone: Record<string, string> = {
+                  admin: 'tone-red',
+                  vendor: 'tone-green',
+                  user: 'tone-blue'
                 };
                 return (
-                  <div key={u.id} className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0 transition-colors hover:bg-[var(--surface-2)]/60 rounded-2xl px-2 -mx-2">
-                    <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${initialBg[u.role] ?? 'from-gray-400 to-gray-500'} flex items-center justify-center text-white font-bold text-sm flex-shrink-0 shadow-sm`}>
+                  <div key={u.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className={`tone ${initialTone[u.role] ?? 'tone-gray'} w-9 h-9 rounded-full font-medium text-sm`}>
                       {u.name[0]?.toUpperCase() ?? 'U'}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-[var(--text)] truncate">{u.name}</p>
+                      <p className="text-sm font-medium text-[var(--text)] truncate">{u.name}</p>
                       <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">{u.email}</p>
                     </div>
                     <span className={`badge ${roleBadge[u.role] ?? 'badge-neutral'} capitalize`}>
@@ -383,15 +337,15 @@ export default function AdminDashboard() {
         </motion.div>
 
         {/* Recent vendors */}
-        <motion.div variants={cardVariants} className="card p-6">
-          <div className="flex items-center justify-between mb-6">
+        <motion.div variants={cardVariants} className="card p-5">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-heading font-bold text-base text-[var(--text)]">Recently Onboarded Vendors</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">Businesses awaiting review or newly active</p>
+              <h3 className="text-base font-medium text-[var(--text)]">New vendors</h3>
+              <p className="text-sm text-[var(--text-secondary)] mt-0.5">Awaiting review or recently activated</p>
             </div>
             {stats && stats.totals.vendors > (stats.recent_vendors?.length ?? 0) && (
-              <Link to="/admin/vendors" className="text-xs text-[var(--primary)] font-semibold flex items-center gap-1 hover:opacity-80 transition-opacity">
-                View all <ArrowUpRight size={13} />
+              <Link to="/admin/vendors" className="btn btn-ghost btn-sm text-[var(--primary)]">
+                View all
               </Link>
             )}
           </div>
@@ -400,20 +354,20 @@ export default function AdminDashboard() {
               (stats.recent_vendors ?? []).map((v) => {
                 const statusBadge: Record<string, string> = {
                   approved: 'badge-accent',
-                  pending_review: 'badge-warning animate-pulse',
+                  pending_review: 'badge-warning',
                   rejected: 'badge-danger'
                 };
                 return (
-                  <div key={v.id} className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0 transition-colors hover:bg-[var(--surface-2)]/60 rounded-2xl px-2 -mx-2">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 shadow-sm">
+                  <div key={v.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="tone tone-green w-9 h-9 rounded-full font-medium text-sm">
                       {v.business_name[0]?.toUpperCase() ?? 'V'}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-[var(--text)] truncate">{v.business_name}</p>
+                      <p className="text-sm font-medium text-[var(--text)] truncate">{v.business_name}</p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-xs text-[var(--text-muted)] truncate max-w-[150px] sm:max-w-none">{v.email}</span>
                         <span className="w-1.5 h-1.5 rounded-full bg-[var(--border)] flex-shrink-0" />
-                        <span className="text-[10px] font-bold text-[var(--primary)] bg-orange-50 dark:bg-orange-950/20 px-1.5 py-0.5 rounded uppercase tracking-wider flex-shrink-0">{v.subscription_plan}</span>
+                        <span className="text-xs text-[var(--text-secondary)] capitalize flex-shrink-0">{v.subscription_plan}</span>
                       </div>
                     </div>
                     <span className={`badge ${statusBadge[v.status] ?? 'badge-neutral'}`}>
@@ -439,24 +393,24 @@ export default function AdminDashboard() {
       </div>
 
       {/* Broadcast Section */}
-      <motion.div variants={cardVariants} className="card p-6 mb-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center gradient-bg text-white shadow-md">
-            <Bell size={16} />
+      <motion.div variants={cardVariants} className="card p-5 mb-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="tone tone-orange w-9 h-9 rounded-full">
+            <Bell size={17} />
           </div>
           <div>
-            <h3 className="font-heading font-bold text-base text-[var(--text)]">Broadcast System Notification</h3>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">Send a real-time push broadcast to users</p>
+            <h3 className="text-base font-medium text-[var(--text)]">Broadcast notification</h3>
+            <p className="text-sm text-[var(--text-secondary)] mt-0.5">Send a push notification to users right away</p>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Campaign Title</label>
+            <label className="label mb-0">Title</label>
             <input className="input" placeholder="Enter notification title..." value={broadcast.title}
               onChange={(e) => setBroadcast((b) => ({ ...b, title: e.target.value }))} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Target Audience</label>
+            <label className="label mb-0">Audience</label>
             <select className="input" value={broadcast.target}
               onChange={(e) => setBroadcast((b) => ({ ...b, target: e.target.value }))}>
               <option value="all">All Registered Users</option>
@@ -471,12 +425,12 @@ export default function AdminDashboard() {
               disabled={sending}
               className="btn btn-primary w-full"
             >
-              {sending ? 'Processing...' : 'Dispatch Broadcast'}
+              {sending ? 'Sending…' : 'Send broadcast'}
             </button>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Message Content</label>
+          <label className="label mb-0">Message</label>
           <textarea className="input w-full resize-none min-h-[80px]" rows={3} placeholder="Compose message body. Keep it concise for better visibility..."
             value={broadcast.message}
             onChange={(e) => setBroadcast((b) => ({ ...b, message: e.target.value }))} />
@@ -484,29 +438,27 @@ export default function AdminDashboard() {
       </motion.div>
 
       {/* Quick Nav Section */}
-      <h2 className="font-heading font-bold text-[var(--text)] text-base mb-4 flex items-center gap-2">
-        <Store size={18} className="text-[var(--primary)]" /> Platform Management Tools
-      </h2>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <h2 className="text-base font-medium text-[var(--text)] mb-3">Shortcuts</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { to: '/admin/users',           icon: Users,       label: 'User Directory',       gradient: 'from-blue-500 to-indigo-600' },
-          { to: '/admin/vendors',         icon: Store,       label: 'Vendor Registry',      gradient: 'from-emerald-400 to-teal-600' },
-          { to: '/admin/all-offers',      icon: Tag,         label: 'Offer Management',     gradient: 'from-amber-400 to-primary-400' },
-          { to: '/admin/spotlight',       icon: Star,        label: 'Spotlight Content',    gradient: 'from-pink-400 to-rose-500' },
-          { to: '/admin/vendor-requests', icon: Store,       label: 'Vendor Applications',  gradient: 'from-primary-400 to-red-500' },
-          { to: '/admin/support-tickets', icon: LifeBuoy,    label: 'Help Desk Tickets',    gradient: 'from-sky-400 to-blue-500' },
-          { to: '/admin/banner-ads',      icon: Image,       label: 'Billboard Banners',    gradient: 'from-violet-400 to-purple-600' },
-          { to: '/admin/fraud',           icon: ShieldAlert, label: 'Risk & Fraud Center',  gradient: 'from-red-500 to-rose-600' },
-        ].map(({ to, icon: Icon, label, gradient }) => (
+          { to: '/admin/users',           icon: Users,       label: 'Users',           tone: 'tone-blue' },
+          { to: '/admin/vendors',         icon: Store,       label: 'Vendors',         tone: 'tone-green' },
+          { to: '/admin/all-offers',      icon: Tag,         label: 'All offers',      tone: 'tone-orange' },
+          { to: '/admin/spotlight',       icon: Star,        label: 'Spotlight',       tone: 'tone-pink' },
+          { to: '/admin/vendor-requests', icon: Store,       label: 'Vendor requests', tone: 'tone-amber' },
+          { to: '/admin/support-tickets', icon: LifeBuoy,    label: 'Support tickets', tone: 'tone-cyan' },
+          { to: '/admin/banner-ads',      icon: Image,       label: 'Banner ads',      tone: 'tone-purple' },
+          { to: '/admin/fraud',           icon: ShieldAlert, label: 'Fraud center',    tone: 'tone-red' },
+        ].map(({ to, icon: Icon, label, tone }) => (
           <Link
             key={to}
             to={to}
-            className="card card-hover p-5 flex items-center gap-4 group"
+            className="card card-hover px-4 py-3 flex items-center gap-3"
           >
-            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center bg-gradient-to-br ${gradient} text-white shadow-md flex-shrink-0`}>
-              <Icon size={18} />
+            <div className={`tone ${tone} w-9 h-9 rounded-full`}>
+              <Icon size={17} />
             </div>
-            <span className="font-bold text-sm text-[var(--text)] leading-snug group-hover:text-[var(--primary)] transition-colors duration-200">{label}</span>
+            <span className="text-sm font-medium text-[var(--text)] leading-snug">{label}</span>
           </Link>
         ))}
       </div>

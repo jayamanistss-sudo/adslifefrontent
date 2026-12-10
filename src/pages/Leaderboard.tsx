@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Trophy } from 'lucide-react';
+import { Trophy, RefreshCw } from 'lucide-react';
 import type { LeaderboardEntry } from '../types';
 import { api, endpoints } from '../utils/api';
 import { useUserStore } from '../store/useUserStore';
@@ -22,7 +22,7 @@ export default function Leaderboard() {
     return mine && CITIES.includes(mine) ? mine : ALL_CITIES;
   });
 
-  useEffect(() => {
+  const loadLeaderboard = useCallback(() => {
     setLoading(true);
     api.get(endpoints.leaderboard(city === ALL_CITIES ? '' : city, period)).then((res) => {
       const live: LeaderboardEntry[] = res.data.success
@@ -51,7 +51,10 @@ export default function Leaderboard() {
     } else {
       setMyStanding(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, city, user?.id]);
+
+  useEffect(() => { loadLeaderboard(); }, [loadLeaderboard]);
 
   const top3  = entries.slice(0, 3);
   const rest  = entries.slice(3);
@@ -74,6 +77,14 @@ export default function Leaderboard() {
             <p className="page-subtitle">Top earners in your city</p>
           </div>
         </div>
+        <button
+          onClick={loadLeaderboard}
+          disabled={loading}
+          title="Refresh"
+          className="p-2.5 rounded-xl bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--border)] hover:text-[var(--text)] transition-all disabled:opacity-50"
+        >
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        </button>
       </div>
 
       {/* Filters */}

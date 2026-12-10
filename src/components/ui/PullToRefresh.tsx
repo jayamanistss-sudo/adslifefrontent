@@ -11,7 +11,7 @@ interface Props {
   readonly disabled?: boolean;
 }
 
-/** Walks up the DOM to find the nearest ancestor that actually scrolls (this component's own wrapper doesn't scroll — Layout's <main> does). */
+/** Walks up the DOM to find the nearest ancestor that actually scrolls; null when the document is the scroller. */
 function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
   let node = el;
   while (node) {
@@ -32,9 +32,12 @@ export default function PullToRefresh({ onRefresh, children, disabled }: Props) 
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (disabled || refreshing) return;
-    // Only start tracking if the actual scroll container is already at the top
+    // Only start tracking if the actual scroll container is already at the
+    // top — an inner scroller if there is one, otherwise the document itself
+    // (the console shell scrolls the page, not a <main>).
     const scrollEl = findScrollableAncestor(containerRef.current);
-    if (scrollEl && scrollEl.scrollTop > 0) { startY.current = null; return; }
+    const scrollTop = scrollEl ? scrollEl.scrollTop : window.scrollY;
+    if (scrollTop > 0) { startY.current = null; return; }
     startY.current = e.touches[0].clientY;
     triggeredHaptic.current = false;
   }, [disabled, refreshing]);

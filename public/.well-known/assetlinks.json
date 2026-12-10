@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.adslife.adslife_mobile",
+      "sha256_cert_fingerprints": [
+        "76:CC:48:4F:C8:C8:53:26:59:78:56:7F:C0:0D:59:1A:78:31:85:52:FE:27:2D:E6:29:D4:09:25:11:8C:72:A9",
+        "0A:8F:2D:6D:A7:7D:91:20:8A:F7:31:34:E6:3C:C6:AF:1D:98:70:1B:C6:E9:4C:D2:EA:E2:E6:70:61:F0:3E:BE",
+        "24:E2:4F:03:AB:FA:F4:10:B6:B0:9B:63:E5:29:1D:C6:60:C5:D7:74:FE:74:4A:4F:65:9D:65:B1:D9:18:2E:0D"
+      ]
+    }
+  }
+]

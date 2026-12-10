@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { Image, Video, Clock, Plus, Upload, X, Check, Calendar, Trash2, Eye, MousePointerClick } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import BannerCropModal from '../../components/BannerCropModal';
+import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
 import { openCashfreeForOrder } from '../../utils/cashfree';
 import { useUserStore } from '../../store/useUserStore';
@@ -54,47 +54,35 @@ function ViewersModal({ bannerId, type, onClose }: { readonly bannerId: number; 
 
   useEffect(() => { load(1); }, [bannerId, type]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return createPortal(
-    <div className="modal-overlay">
-      <div className="modal-content max-w-lg">
-        <div className="modal-header">
-          <div className="flex flex-col">
-            <h2 className="modal-title">{type === 'view' ? 'Viewers' : 'Clicks'}</h2>
-            <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-          </div>
-          <button onClick={onClose} className="modal-close"><X size={18} /></button>
-        </div>
-        <div className="modal-body">
-          {loading && rows.length === 0 ? (
-            <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
-          ) : rows.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] text-center py-8">Nothing here yet</p>
-          ) : (
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">
-              {rows.map((r) => (
-                <div key={r.id} className="flex items-center gap-3 p-2.5 bg-[var(--surface-2)] rounded-xl">
-                  <div className="w-8 h-8 rounded-full bg-[var(--primary)]/15 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    {r.avatar_url
-                      ? <img src={r.avatar_url} alt="" className="w-full h-full object-cover" />
-                      : <span className="text-xs font-bold text-[var(--primary)]">{r.user_name?.[0] ?? '?'}</span>}
-                  </div>
-                  <p className="text-sm font-medium text-[var(--text)] truncate flex-1">{r.user_name}</p>
-                  <span className="text-[11px] text-[var(--text-muted)] flex-shrink-0">
-                    {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                  </span>
-                </div>
-              ))}
-              {total > rows.length && (
-                <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
-                  {loading ? 'Loading…' : 'Load more'}
-                </button>
-              )}
+  return (
+    <Modal title={type === 'view' ? 'Viewers' : 'Clicks'} onClose={onClose} maxWidth="max-w-lg">
+      {loading && rows.length === 0 ? (
+        <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-[var(--text-muted)] text-center py-8">Nothing here yet</p>
+      ) : (
+        <div className="space-y-2 max-h-[420px] overflow-y-auto">
+          {rows.map((r) => (
+            <div key={r.id} className="flex items-center gap-3 p-2.5 bg-[var(--surface-2)] rounded-xl">
+              <div className="w-8 h-8 rounded-full bg-[var(--primary)]/15 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                {r.avatar_url
+                  ? <img src={r.avatar_url} alt="" className="w-full h-full object-cover" />
+                  : <span className="text-xs font-bold text-[var(--primary)]">{r.user_name?.[0] ?? '?'}</span>}
+              </div>
+              <p className="text-sm font-medium text-[var(--text)] truncate flex-1">{r.user_name}</p>
+              <span className="text-[11px] text-[var(--text-muted)] flex-shrink-0">
+                {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              </span>
             </div>
+          ))}
+          {total > rows.length && (
+            <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
+              {loading ? 'Loading…' : 'Load more'}
+            </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+      )}
+    </Modal>
   );
 }
 
@@ -218,13 +206,25 @@ export default function BannerAdRequest() {
 
         const fd = new FormData();
         fd.append('video', file);
-        const res = await api.post(endpoints.uploadVideo, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+        // Video goes through a two-hop relay (browser -> our server -> Cloudinary)
+        // and can be up to 50 MB, so it routinely runs past the API client's
+        // default 15s timeout — that was surfacing as a misleading "max 50 MB"
+        // error even when the file was well under the limit. 3 minutes covers
+        // a 50 MB upload on a slow connection; other API calls keep the 15s default.
+        const res = await api.post(endpoints.uploadVideo, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 180000,
+        });
         if (res.data.success) {
           setForm((f) => ({ ...f, image_url: res.data.data.url as string }));
           toast.success('Video uploaded!');
         }
-      } catch {
-        toast.error('Upload failed — max 50 MB');
+      } catch (err: any) {
+        toast.error(
+          err?.code === 'ECONNABORTED'
+            ? 'Upload timed out — try a smaller file or a faster connection'
+            : 'Upload failed — max 50 MB'
+        );
       } finally {
         setUploading(false);
         e.target.value = '';

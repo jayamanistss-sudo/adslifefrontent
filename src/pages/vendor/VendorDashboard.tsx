@@ -1,17 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
+import { Html5Qrcode } from 'html5-qrcode';
 import {
   Tag, Pencil,
   Eye, MousePointer, Bookmark, Star,
   ArrowUpRight, ArrowDownRight, Minus, Image, LifeBuoy,
   Layers, RefreshCw, Store, CheckCircle2, XCircle, Clock,
-  QrCode, X, Download,
+  QrCode, Download, Repeat, Users2, Copy, Share2, Check, ScanLine,
 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { ErrorState } from '../../components/ui/EmptyState';
+import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -23,12 +24,16 @@ interface DashboardData {
     id: number; business_name: string; city: string; status: string;
     logo_url: string; total_followers: number; total_reviews: number; avg_rating: number;
     subscription_plan: string; plan_name: string; plan_max_offers: number;
+    plan_expires_at: string | null;
   };
   stats: {
     impressions: number; clicks: number; saves: number; engagement_rate: number;
     impressions_trend: string; clicks_trend: string;
     saves_trend: string; engagement_trend: string;
+    revenue_this_month: number; redemptions_this_month: number; revenue_trend: string;
+    unique_customers: number; repeat_customers: number; repeat_customer_rate: number;
   };
+  top_repeat_customers: Array<{ name: string; visits: number }>;
   offers: {
     total: number; active: number; inactive: number; expired: number;
     total_views: number; total_clicks: number; total_saves: number; total_redemptions: number;
@@ -75,48 +80,36 @@ function FollowersModal({ vendorId, onClose }: { readonly vendorId: number; read
 
   useEffect(() => { load(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return createPortal(
-    <div className="modal-overlay">
-      <div className="modal-content max-w-lg">
-        <div className="modal-header">
-          <div className="flex flex-col">
-            <h2 className="modal-title">Followers</h2>
-            <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-          </div>
-          <button onClick={onClose} className="modal-close"><X size={18} /></button>
-        </div>
-        <div className="modal-body">
-          {loading && rows.length === 0 ? (
-            <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
-          ) : rows.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] text-center py-8">No followers yet</p>
-          ) : (
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">
-              {rows.map((f) => (
-                <div key={f.id} className="flex items-center gap-3 p-2.5 bg-[var(--surface-2)] rounded-xl">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 text-primary font-bold text-sm overflow-hidden">
-                    {f.avatar_url ? <img src={f.avatar_url} alt="" className="w-full h-full object-cover" /> : f.name?.[0]?.toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-[var(--text)] truncate">{f.name}</p>
-                    <p className="text-xs text-[var(--text-muted)] truncate">{f.city || '—'}</p>
-                  </div>
-                  <span className="text-[11px] text-[var(--text-muted)] flex-shrink-0">
-                    {new Date(f.followed_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                  </span>
-                </div>
-              ))}
-              {total > rows.length && (
-                <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
-                  {loading ? 'Loading…' : 'Load more'}
-                </button>
-              )}
+  return (
+    <Modal title="Followers" onClose={onClose} maxWidth="max-w-lg">
+      {loading && rows.length === 0 ? (
+        <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-12 rounded-xl" />)}</div>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-[var(--text-muted)] text-center py-8">No followers yet</p>
+      ) : (
+        <div className="space-y-2 max-h-[420px] overflow-y-auto">
+          {rows.map((f) => (
+            <div key={f.id} className="flex items-center gap-3 p-2.5 bg-[var(--surface-2)] rounded-xl">
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 text-primary font-bold text-sm overflow-hidden">
+                {f.avatar_url ? <img src={f.avatar_url} alt="" className="w-full h-full object-cover" /> : f.name?.[0]?.toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-[var(--text)] truncate">{f.name}</p>
+                <p className="text-xs text-[var(--text-muted)] truncate">{f.city || '—'}</p>
+              </div>
+              <span className="text-[11px] text-[var(--text-muted)] flex-shrink-0">
+                {new Date(f.followed_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              </span>
             </div>
+          ))}
+          {total > rows.length && (
+            <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
+              {loading ? 'Loading…' : 'Load more'}
+            </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+      )}
+    </Modal>
   );
 }
 
@@ -139,55 +132,61 @@ function ReviewsModal({ onClose }: { readonly onClose: () => void }) {
 
   useEffect(() => { load(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return createPortal(
-    <div className="modal-overlay">
-      <div className="modal-content max-w-lg">
-        <div className="modal-header">
-          <div className="flex flex-col">
-            <h2 className="modal-title">Reviews</h2>
-            <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-          </div>
-          <button onClick={onClose} className="modal-close"><X size={18} /></button>
-        </div>
-        <div className="modal-body">
-          {loading && rows.length === 0 ? (
-            <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-14 rounded-xl" />)}</div>
-          ) : rows.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] text-center py-8">No reviews yet</p>
-          ) : (
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">
-              {rows.map((r) => (
-                <div key={r.id} className="p-2.5 bg-[var(--surface-2)] rounded-xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-[var(--text)] truncate">{r.userName}</span>
-                    <div className="flex gap-0.5 flex-shrink-0">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star key={s} size={11} className={s <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-[var(--border)]'} />
-                      ))}
-                    </div>
-                  </div>
-                  {r.offerTitle && <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">on "{r.offerTitle}"</p>}
-                  {r.comment && <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed line-clamp-2">{r.comment}</p>}
+  return (
+    <Modal title="Reviews" onClose={onClose} maxWidth="max-w-lg">
+      {loading && rows.length === 0 ? (
+        <div className="space-y-2">{[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-14 rounded-xl" />)}</div>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-[var(--text-muted)] text-center py-8">No reviews yet</p>
+      ) : (
+        <div className="space-y-2 max-h-[420px] overflow-y-auto">
+          {rows.map((r) => (
+            <div key={r.id} className="p-2.5 bg-[var(--surface-2)] rounded-xl">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-[var(--text)] truncate">{r.userName}</span>
+                <div className="flex gap-0.5 flex-shrink-0">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star key={s} size={11} className={s <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-[var(--border)]'} />
+                  ))}
                 </div>
-              ))}
-              {total > rows.length && (
-                <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
-                  {loading ? 'Loading…' : 'Load more'}
-                </button>
-              )}
+              </div>
+              {r.offerTitle && <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">on "{r.offerTitle}"</p>}
+              {r.comment && <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed line-clamp-2">{r.comment}</p>}
             </div>
+          ))}
+          {total > rows.length && (
+            <button onClick={() => load(page + 1)} disabled={loading} className="w-full text-sm text-[var(--primary)] font-medium py-2 hover:bg-[var(--surface-2)] rounded-xl transition-colors">
+              {loading ? 'Loading…' : 'Load more'}
+            </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+      )}
+    </Modal>
   );
 }
 
 function trendColor(trend: string) {
-  if (trend.startsWith('+') && trend !== '+0%') return 'text-emerald-600';
-  if (trend.startsWith('-')) return 'text-red-500';
+  if (trend.startsWith('+') && trend !== '+0%') return 'text-[var(--accent)]';
+  if (trend.startsWith('-')) return 'text-[var(--danger)]';
   return 'text-[var(--text-muted)]';
+}
+
+function planDaysLeft(planExpiresAt: string | null): { days: number; expired: boolean } | null {
+  if (!planExpiresAt) return null;
+  const diffMs = new Date(planExpiresAt).getTime() - Date.now();
+  if (Number.isNaN(diffMs)) return null;
+  return { days: Math.abs(Math.ceil(diffMs / 86400000)), expired: diffMs <= 0 };
+}
+
+function offerExpiry(validUntil: string | null): { label: string; tone: 'muted' | 'warn' | 'expired' } | null {
+  if (!validUntil) return null;
+  const diffMs = new Date(validUntil).getTime() - Date.now();
+  if (Number.isNaN(diffMs)) return null;
+  if (diffMs <= 0) return { label: 'Expired', tone: 'expired' };
+  const days = Math.ceil(diffMs / 86400000);
+  if (days === 1) return { label: 'Expires today', tone: 'warn' };
+  if (days <= 3) return { label: `Expires in ${days}d`, tone: 'warn' };
+  return { label: `Expires in ${days}d`, tone: 'muted' };
 }
 
 function ShopQrModal({ vendorId, businessName, onClose }: { readonly vendorId: number; readonly businessName: string; readonly onClose: () => void }) {
@@ -221,7 +220,9 @@ function ShopQrModal({ vendorId, businessName, onClose }: { readonly vendorId: n
       // Header: logo + "AdsLife"
       const logoSize = 44;
       ctx.drawImage(logoImg, pad, pad, logoSize, logoSize);
-      ctx.fillStyle = '#FF6200';
+      // Canvas 2D context can't resolve CSS custom properties, so this stays
+      // a literal hex — kept in sync with --primary in index.css by hand.
+      ctx.fillStyle = '#FF5500';
       ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textBaseline = 'middle';
       ctx.fillText('AdsLife', pad + logoSize + 12, pad + logoSize / 2);
@@ -251,34 +252,30 @@ function ShopQrModal({ vendorId, businessName, onClose }: { readonly vendorId: n
     qrImg.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgData)))}`;
   };
 
-  return createPortal(
-    <div className="modal-overlay">
-      <div className="modal-content max-w-sm">
-        <div className="modal-header">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <img src="/adslife-logo.svg" alt="" className="w-5 h-5" />
-              <h2 className="modal-title">Your Shop QR</h2>
-            </div>
-            <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1" />
-          </div>
-          <button onClick={onClose} className="modal-close"><X size={18} /></button>
+  return (
+    <Modal
+      onClose={onClose}
+      maxWidth="max-w-sm"
+      title={
+        <span className="flex items-center gap-2">
+          <img src="/adslife-logo.svg" alt="" className="w-5 h-5" />
+          Your Shop QR
+        </span>
+      }
+    >
+      <div className="flex flex-col items-center gap-4 text-center">
+        <p className="text-xs text-[var(--text-secondary)]">
+          Print or display this at your shop — customers scan it in the AdsLife app to open your profile.
+        </p>
+        <div className="p-4 bg-white rounded-2xl border border-[var(--border)]">
+          <QRCodeSVG id="shop-qr-svg" value={shopUrl} size={200} />
         </div>
-        <div className="modal-body flex flex-col items-center gap-4 text-center">
-          <p className="text-xs text-[var(--text-secondary)]">
-            Print or display this at your shop — customers scan it in the AdsLife app to open your profile.
-          </p>
-          <div className="p-4 bg-white rounded-2xl border border-[var(--border)]">
-            <QRCodeSVG id="shop-qr-svg" value={shopUrl} size={200} />
-          </div>
-          <p className="font-heading font-semibold text-sm text-[var(--text)]">{businessName}</p>
-          <button onClick={download} className="btn btn-primary w-full">
-            <Download size={16} /> Download QR
-          </button>
-        </div>
+        <p className="font-heading font-semibold text-sm text-[var(--text)]">{businessName}</p>
+        <button onClick={download} className="btn btn-primary w-full">
+          <Download size={16} /> Download QR
+        </button>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -297,6 +294,11 @@ export default function VendorDashboard() {
   const [showQr, setShowQr]       = useState(false);
   const [showFollowers, setShowFollowers] = useState(false);
   const [showReviews, setShowReviews]     = useState(false);
+  const [referral, setReferral] = useState<{
+    referral_code: string;
+    referred: { name: string; coins_awarded: number | null; pro_days_awarded: number | null; joined_at: string }[];
+  } | null>(null);
+  const [refCopied, setRefCopied] = useState(false);
 
   const fetchDashboard = useCallback((silent = false) => {
     if (!silent) setLoading(true);
@@ -319,6 +321,31 @@ export default function VendorDashboard() {
   }, []);
 
   useEffect(() => { fetchDashboard(); }, []);
+
+  useEffect(() => {
+    api.get(endpoints.referralMy).then((r) => {
+      if (r.data.success) setReferral(r.data.data);
+    }).catch(() => {});
+  }, []);
+
+  const copyReferralLink = () => {
+    if (!referral) return;
+    navigator.clipboard.writeText(referral.referral_code);
+    setRefCopied(true);
+    toast.success('Referral code copied!');
+    setTimeout(() => setRefCopied(false), 2000);
+  };
+
+  const shareReferralLink = () => {
+    if (!referral) return;
+    const text = `Bring your business to AdsLife! Sign up, apply to become a vendor, and enter my code "${referral.referral_code}" during signup — I get free Pro days when you join. 🚀`;
+    if (navigator.share) {
+      navigator.share({ text }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(text);
+      toast.success('Referral message copied!');
+    }
+  };
 
 
   if (loading) return (
@@ -382,12 +409,13 @@ export default function VendorDashboard() {
   }));
 
   const manageLinks = [
-    { to: '/vendor/offers',       icon: Tag,       label: 'My Offers',    gradient: 'from-green-500 to-emerald-600' },
-    { to: '/vendor/edit-profile', icon: Pencil,    label: 'Edit Profile', gradient: 'from-indigo-500 to-violet-600' },
-    { to: '/vendor/banner-ads',   icon: Image,     label: 'Banner Ad',    gradient: 'from-pink-500 to-rose-600'    },
-    { to: '/vendor/support',      icon: LifeBuoy,  label: 'Support',      gradient: 'from-sky-500 to-cyan-600'     },
-    { to: '/vendor/select-plan',  icon: Layers,    label: 'Select Plan',  gradient: 'from-violet-500 to-purple-600' },
-    { to: '/vendor/renew-plan',   icon: RefreshCw, label: 'Renew Plan',   gradient: 'from-emerald-500 to-teal-600' },
+    { to: '/vendor/offers',       icon: Tag,       label: 'My offers',    tone: 'tone-green'  },
+    { to: '/vendor/edit-profile', icon: Pencil,    label: 'Edit profile', tone: 'tone-blue'   },
+    { to: '/vendor/banner-ads',   icon: Image,     label: 'Banner ad',    tone: 'tone-pink'   },
+    { to: '/vendor/support',      icon: LifeBuoy,  label: 'Support',      tone: 'tone-cyan'   },
+    { to: '/vendor/select-plan',  icon: Layers,    label: 'Select plan',  tone: 'tone-purple' },
+    { to: '/vendor/renew-plan',   icon: RefreshCw, label: 'Renew plan',   tone: 'tone-green'  },
+    { to: '/vendor/create-group-deal', icon: Users2, label: 'Group deal', tone: 'tone-orange' },
   ];
 
   return (
@@ -395,15 +423,15 @@ export default function VendorDashboard() {
 
       {/* ── Manage Quick Links — top bar ─────────────── */}
       <div className="mb-5">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] mb-2.5 px-0.5">Manage</p>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-          {manageLinks.map(({ to, icon: Icon, label, gradient }) => (
+        <h2 className="text-base font-medium text-[var(--text)] mb-3">Quick actions</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
+          {manageLinks.map(({ to, icon: Icon, label, tone }) => (
             <Link key={to} to={to}
-              className="card card-hover flex flex-col items-center gap-2 p-3 sm:p-4 text-center group">
-              <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center shadow-md group-hover:scale-110 transition-transform duration-200`}>
-                <Icon size={16} className="text-white" />
+              className="card card-hover flex items-center gap-3 px-3 py-2.5 group">
+              <div className={`tone ${tone} w-9 h-9 rounded-full`}>
+                <Icon size={17} />
               </div>
-              <span className="text-[11px] sm:text-xs font-semibold text-[var(--text)] group-hover:text-[var(--primary)] transition-colors leading-tight">{label}</span>
+              <span className="text-sm font-medium text-[var(--text)] leading-tight">{label}</span>
             </Link>
           ))}
         </div>
@@ -415,113 +443,196 @@ export default function VendorDashboard() {
       {/* ── Main content ─────────────────────────────── */}
       <div className="min-w-0">
 
-      {/* ── Hero Banner ─────────────────────────────── */}
-      <div className="relative rounded-2xl overflow-hidden mb-6"
-        style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1a1040 100%)' }}>
-        {/* Decorative orb */}
-        <div className="absolute -top-16 -right-16 w-72 h-72 rounded-full opacity-20 pointer-events-none"
-          style={{ background: 'radial-gradient(circle, #FF6200 0%, transparent 70%)' }} />
-        <div className="absolute -bottom-12 -left-12 w-56 h-56 rounded-full opacity-10 pointer-events-none"
-          style={{ background: 'radial-gradient(circle, #818cf8 0%, transparent 70%)' }} />
-
-        <div className="relative z-10 p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
-            {/* Logo */}
-            <div className="relative flex-shrink-0">
-              {v.logo_url
-                ? <img src={v.logo_url} alt="" className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/20" />
-                : <div className="w-16 h-16 rounded-2xl gradient-bg flex items-center justify-center font-heading font-bold text-white text-2xl shadow-lg">{v.business_name?.[0]}</div>
-              }
-              <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[#0f172a] ${v.status === 'approved' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-            </div>
-            {/* Info */}
-            <div className="flex-1">
-              <h1 className="font-heading font-bold text-white text-2xl sm:text-3xl leading-tight">{v.business_name}</h1>
-              <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                <span className="text-white/60 text-sm">{v.city}</span>
-                <span className="text-white/30">·</span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/80 capitalize border border-white/10">{v.plan_name || v.subscription_plan} plan</span>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${v.status === 'approved' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>{v.status}</span>
-              </div>
-            </div>
-            {/* Shop QR */}
-            <button onClick={() => setShowQr(true)}
-              title="Show shop QR code"
-              className="self-start sm:self-center p-2 rounded-xl bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-all">
-              <QrCode size={16} />
-            </button>
-            {/* Refresh */}
-            <button onClick={() => fetchDashboard(true)}
-              className="self-start sm:self-center p-2 rounded-xl bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-all">
-              <RefreshCw size={16} />
-            </button>
+      {/* ── Shop summary ────────────────────────────── */}
+      <div className="card p-5 sm:p-6 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-5">
+          {/* Logo */}
+          <div className="relative flex-shrink-0 self-start sm:self-center">
+            {v.logo_url
+              ? <img src={v.logo_url} alt="" className="w-14 h-14 rounded-full object-cover border border-[var(--border)]" />
+              : <div className="w-14 h-14 rounded-full tone tone-orange font-medium text-xl">{v.business_name?.[0]}</div>
+            }
+            <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-[var(--surface)] ${v.status === 'approved' ? 'bg-[#1E8E3E]' : 'bg-[#F9AB00]'}`} />
           </div>
-
-          {/* Hero stats strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { label: 'Impressions',  value: s.impressions.toLocaleString(), trend: s.impressions_trend, accent: '#60a5fa', locked: data.locked.view_count },
-              { label: 'Clicks',       value: s.clicks.toLocaleString(),      trend: s.clicks_trend,      accent: '#FF6200', locked: data.locked.click_count },
-              { label: 'Saves',        value: s.saves.toLocaleString(),       trend: s.saves_trend,       accent: '#fbbf24', locked: data.locked.save_count },
-              { label: 'Engagement',   value: trendsReady ? `${s.engagement_rate}%` : '—', trend: s.engagement_trend, accent: '#a78bfa', locked: data.locked.engagement },
-            ].map(({ label, value, trend, accent, locked }) => (
-              <div key={label} className="relative bg-white/8 rounded-xl p-4 border border-white/10 backdrop-blur-sm overflow-hidden">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-white/50 text-xs font-medium">{label}</span>
-                  {!locked && trendsReady && trend !== '—' && (
-                    <span className={`text-[10px] font-semibold flex items-center gap-0.5 ${trendColor(trend)}`}>
-                      <TrendIcon trend={trend} />{trend}
-                    </span>
-                  )}
-                </div>
-                <div
-                  className="font-heading font-bold text-2xl"
-                  style={{ color: accent, ...(locked ? { filter: 'blur(6px)', userSelect: 'none' } : {}) }}
-                >
-                  {value}
-                </div>
-                {locked && (
-                  <Link
-                    to="/vendor/select-plan"
-                    className="absolute inset-0 flex items-center justify-center bg-black/20 hover:bg-black/30 transition-colors"
-                  >
-                    <span className="text-[10px] font-bold bg-white text-[var(--primary)] px-2.5 py-1 rounded-full shadow-sm">Upgrade</span>
-                  </Link>
-                )}
-              </div>
-            ))}
+          {/* Info */}
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[1.375rem] sm:text-2xl font-normal text-[var(--text)] leading-tight truncate">{v.business_name}</h1>
+            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+              <span className="text-sm text-[var(--text-secondary)]">{v.city}</span>
+              <span className="badge badge-neutral capitalize">{v.plan_name || v.subscription_plan} plan</span>
+              {(() => {
+                const expiry = planDaysLeft(v.plan_expires_at);
+                if (!expiry) return null;
+                const soon = !expiry.expired && expiry.days <= 7;
+                return (
+                  <span className={`badge ${expiry.expired ? 'badge-danger' : soon ? 'badge-warning' : 'badge-neutral'}`}>
+                    {expiry.expired ? `Plan expired ${expiry.days}d ago` : `${expiry.days}d left on plan`}
+                  </span>
+                );
+              })()}
+              <span className={`badge capitalize ${v.status === 'approved' ? 'badge-accent' : 'badge-warning'}`}>
+                {v.status === 'approved' ? <CheckCircle2 size={12} /> : <Clock size={12} />}{v.status}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 self-start sm:self-center">
+            <button onClick={() => setShowQr(true)} title="Show shop QR code" aria-label="Show shop QR code" className="btn btn-ghost btn-icon">
+              <QrCode size={18} />
+            </button>
+            <button onClick={() => fetchDashboard(true)} title="Refresh" aria-label="Refresh dashboard" className="btn btn-ghost btn-icon">
+              <RefreshCw size={18} />
+            </button>
           </div>
         </div>
+
+        {/* Revenue via AdsLife — the headline number: what you actually made,
+            not just what got viewed. Never plan-gated, unlike the tiles
+            below — this is the number that justifies paying at all. */}
+        <div className="mb-4 rounded-xl p-4 sm:p-5 bg-[var(--accent-light)] flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <div className="text-sm text-[var(--text-secondary)] mb-1">Revenue via AdsLife this month</div>
+            <div className="flex items-baseline gap-2 flex-wrap">
+              <span className="text-[2rem] leading-none font-normal text-[var(--accent)]">
+                ₹{s.revenue_this_month.toLocaleString()}
+              </span>
+              <span className="text-sm text-[var(--text-secondary)]">
+                from {s.redemptions_this_month} {s.redemptions_this_month === 1 ? 'redemption' : 'redemptions'}
+              </span>
+            </div>
+          </div>
+          {s.revenue_trend !== '—' && (
+            <span className={`badge badge-neutral bg-[var(--surface)] ${trendColor(s.revenue_trend)}`}>
+              <TrendIcon trend={s.revenue_trend} />{s.revenue_trend} vs last month
+            </span>
+          )}
+        </div>
+
+        {/* Metric tiles */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Impressions', value: s.impressions.toLocaleString(), trend: s.impressions_trend, locked: data.locked.view_count },
+            { label: 'Clicks',      value: s.clicks.toLocaleString(),      trend: s.clicks_trend,      locked: data.locked.click_count },
+            { label: 'Saves',       value: s.saves.toLocaleString(),       trend: s.saves_trend,       locked: data.locked.save_count },
+            { label: 'Engagement',  value: trendsReady ? `${s.engagement_rate}%` : '—', trend: s.engagement_trend, locked: data.locked.engagement },
+          ].map(({ label, value, trend, locked }) => (
+            <div key={label} className="relative rounded-xl border border-[var(--border)] p-4 overflow-hidden">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm text-[var(--text-secondary)]">{label}</span>
+                {!locked && trendsReady && trend !== '—' && (
+                  <span className={`text-xs font-medium flex items-center gap-0.5 ${trendColor(trend)}`}>
+                    <TrendIcon trend={trend} />{trend}
+                  </span>
+                )}
+              </div>
+              <div
+                className="text-[1.75rem] leading-9 font-normal text-[var(--text)]"
+                style={locked ? { filter: 'blur(6px)', userSelect: 'none' } : undefined}
+              >
+                {value}
+              </div>
+              {locked && (
+                <Link
+                  to="/vendor/select-plan"
+                  className="absolute inset-0 flex items-center justify-center bg-[var(--surface)]/60 hover:bg-[var(--surface)]/40 transition-colors"
+                >
+                  <span className="btn btn-primary btn-sm pointer-events-none">Upgrade</span>
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
+
+      {/* ── Repeat customers ─────────────────────────── */}
+      {s.unique_customers > 0 && (
+        <div className="card p-5 mb-6 flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-3">
+            <div className="tone tone-purple w-10 h-10 rounded-full">
+              <Repeat size={18} />
+            </div>
+            <div>
+              <div className="text-[var(--text-muted)] text-xs font-medium mb-0.5">Repeat customers</div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-normal text-[var(--text)]">{s.repeat_customers}</span>
+                <span className="text-[var(--text-muted)] text-sm">
+                  of {s.unique_customers} {s.unique_customers === 1 ? 'customer' : 'customers'} came back
+                  {s.unique_customers > 0 ? ` (${s.repeat_customer_rate}%)` : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+          {data.top_repeat_customers.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {data.top_repeat_customers.slice(0, 5).map((c, i) => (
+                <span key={i} className="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-secondary)]">
+                  {c.name?.trim() || 'Customer'} · {c.visits}x
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Refer a business ─────────────────────────── */}
+      {referral && (
+        <div className="card mb-6 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="tone tone-blue w-10 h-10 rounded-full">
+            <Store size={18} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-medium text-[var(--text)]">Refer a business</h3>
+            <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+              Know another business? Refer them — when they join AdsLife as a vendor, you get free Pro plan days.
+            </p>
+            {referral.referred.some((r) => r.pro_days_awarded) && (
+              <p className="text-xs text-[var(--accent)] mt-1.5">
+                🎉 +{referral.referred.reduce((sum, r) => sum + (r.pro_days_awarded ?? 0), 0)} Pro days earned from referrals
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--border-strong)] pl-3 pr-1 h-9 font-mono font-medium tracking-widest text-sm text-[var(--text)]">
+              {referral.referral_code}
+              <button onClick={copyReferralLink} title="Copy code" aria-label="Copy referral code" className="btn btn-ghost btn-icon-sm">
+                {refCopied ? <Check size={16} /> : <Copy size={16} />}
+              </button>
+            </div>
+            <button onClick={shareReferralLink} className="btn btn-secondary">
+              <Share2 size={15} /> Share code
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Offers at a glance ───────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
         {[
-          { label: 'Total Offers',  value: o.total,             icon: Store,        accent: '#64748b', bg: 'from-slate-50  to-slate-100  dark:from-slate-800/30 dark:to-slate-900/20' },
-          { label: 'Active',        value: o.active,            icon: CheckCircle2, accent: '#16a34a', bg: 'from-green-50  to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/10' },
-          { label: 'Inactive',      value: o.inactive,          icon: XCircle,      accent: '#dc2626', bg: 'from-red-50    to-rose-50    dark:from-red-900/20   dark:to-rose-900/10' },
-          { label: 'Redemptions',   value: o.total_redemptions, icon: Clock,        accent: '#ea580c', bg: 'from-orange-50 to-amber-50   dark:from-orange-900/20 dark:to-amber-900/10', locked: data.locked.redeemed_count },
-          { label: 'Reviews',       value: v.total_reviews,     icon: Star,         accent: '#d97706', bg: 'from-amber-50  to-yellow-50  dark:from-amber-900/20  dark:to-yellow-900/10', onClick: () => setShowReviews(true), locked: data.locked.review_access },
-        ].map(({ label, value, icon: Icon, accent, bg, onClick, locked }) => (
+          { label: 'Total offers',  value: o.total,             icon: Store,        tone: 'tone-gray' },
+          { label: 'Active',        value: o.active,            icon: CheckCircle2, tone: 'tone-green' },
+          { label: 'Inactive',      value: o.inactive,          icon: XCircle,      tone: 'tone-red' },
+          { label: 'Redemptions',   value: o.total_redemptions, icon: Clock,        tone: 'tone-orange', locked: data.locked.redeemed_count },
+          { label: 'Reviews',       value: v.total_reviews,     icon: Star,         tone: 'tone-amber', onClick: () => setShowReviews(true), locked: data.locked.review_access },
+        ].map(({ label, value, icon: Icon, tone, onClick, locked }) => (
           <div
             key={label}
-            className={`relative card p-5 bg-gradient-to-br ${bg} overflow-hidden ${onClick && !locked ? 'card-hover cursor-pointer' : ''}`}
+            className={`relative card p-4 overflow-hidden ${onClick && !locked ? 'card-hover cursor-pointer' : ''}`}
             onClick={locked ? undefined : onClick}
             role={onClick && !locked ? 'button' : undefined}
           >
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${accent}18` }}>
-                <Icon size={17} style={{ color: accent }} />
+            <div className="flex items-center gap-2 mb-2">
+              <div className={`tone ${tone} w-8 h-8 rounded-full`}>
+                <Icon size={16} />
               </div>
+              <span className="text-sm text-[var(--text-secondary)]">{label}</span>
             </div>
-            <div className="font-heading font-bold text-3xl text-[var(--text)]" style={locked ? { filter: 'blur(6px)', userSelect: 'none' } : undefined}>{value}</div>
-            <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">{label}{onClick && !locked ? ' · view all' : ''}</div>
+            <div className="text-[1.75rem] leading-9 font-normal text-[var(--text)]" style={locked ? { filter: 'blur(6px)', userSelect: 'none' } : undefined}>{value}</div>
+            {onClick && !locked && <div className="text-xs text-[var(--primary)] font-medium mt-0.5">View all</div>}
             {locked && (
               <Link
                 to="/vendor/select-plan"
-                className="absolute inset-0 flex items-center justify-center bg-white/40 dark:bg-black/40 hover:bg-white/55 dark:hover:bg-black/55 transition-colors"
+                className="absolute inset-0 flex items-center justify-center bg-[var(--surface)]/60 hover:bg-[var(--surface)]/40 transition-colors"
               >
-                <span className="text-[10px] font-bold bg-[var(--primary)] text-white px-2.5 py-1 rounded-full shadow-sm">Upgrade</span>
+                <span className="btn btn-primary btn-sm pointer-events-none">Upgrade</span>
               </Link>
             )}
           </div>
@@ -539,9 +650,9 @@ export default function VendorDashboard() {
               <p className="text-xs text-[var(--text-muted)] mt-0.5">Last 14 days</p>
             </div>
             <div className="flex items-center gap-3 text-[10px] text-[var(--text-muted)]">
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-400 inline-block" />Impressions</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary inline-block" />Clicks</span>
-              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />Saves</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1A73E8] inline-block" />Impressions</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[var(--primary)] inline-block" />Clicks</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#F9AB00] inline-block" />Saves</span>
             </div>
           </div>
           {data.locked.analytics_views_graph ? (
@@ -556,9 +667,9 @@ export default function VendorDashboard() {
                 <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', fontSize: '0.75rem' }} labelStyle={{ color: 'var(--text)' }} />
-                <Bar dataKey="impressions" fill="#93c5fd" radius={[3, 3, 0, 0]} name="Impressions" />
-                <Bar dataKey="clicks"      fill="#FF6200" radius={[3, 3, 0, 0]} name="Clicks" />
-                <Bar dataKey="saves"       fill="#fbbf24" radius={[3, 3, 0, 0]} name="Saves" />
+                <Bar dataKey="impressions" fill="#1A73E8" radius={[3, 3, 0, 0]} name="Impressions" />
+                <Bar dataKey="clicks"      fill="var(--primary)" radius={[3, 3, 0, 0]} name="Clicks" />
+                <Bar dataKey="saves"       fill="#F9AB00" radius={[3, 3, 0, 0]} name="Saves" />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -579,15 +690,15 @@ export default function VendorDashboard() {
               <AreaChart data={peakData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#FF6200" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#FF6200" stopOpacity={0} />
+                    <stop offset="5%"  stopColor="var(--primary)" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="hour" tick={{ fontSize: 10, fill: 'var(--text-muted)' }} interval={3} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', fontSize: '0.75rem' }} labelStyle={{ color: 'var(--text)' }} />
-                <Area type="monotone" dataKey="users" stroke="#FF6200" fill="url(#areaGrad)" strokeWidth={2.5} dot={false} />
+                <Area type="monotone" dataKey="users" stroke="var(--primary)" fill="url(#areaGrad)" strokeWidth={2.5} dot={false} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
@@ -611,20 +722,32 @@ export default function VendorDashboard() {
           </div>
           {data.recent_offers.length > 0 ? (
             <div className="divide-y divide-[var(--border)]">
-              {data.recent_offers.map((offer) => (
-                <div key={offer.id} className="flex items-center gap-3 px-5 py-3 hover:bg-[var(--surface-2)] transition-colors">
-                  <div className={`w-2 h-8 rounded-full flex-shrink-0 ${Number(offer.is_active) ? 'bg-emerald-500' : 'bg-[var(--border-strong)]'}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[var(--text)] truncate">{offer.title}</p>
-                    <p className="text-xs text-[var(--text-muted)] capitalize mt-0.5">{offer.category} · <span className="text-emerald-600 font-semibold">{offer.discount_percent}% off</span></p>
+              {data.recent_offers.map((offer) => {
+                const expiry = offerExpiry(offer.valid_until);
+                return (
+                  <div key={offer.id} className="flex items-center gap-3 px-5 py-3 hover:bg-[var(--surface-2)] transition-colors">
+                    <div className={`w-2 h-8 rounded-full flex-shrink-0 ${Number(offer.is_active) ? 'bg-emerald-500' : 'bg-[var(--border-strong)]'}`} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-[var(--text)] truncate">{offer.title}</p>
+                      <p className="text-xs text-[var(--text-muted)] capitalize mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>{offer.category} · <span className="text-emerald-600 font-semibold">{offer.discount_percent}% off</span></span>
+                        {expiry && (
+                          <span className={`inline-flex items-center gap-1 font-semibold normal-case ${
+                            expiry.tone === 'expired' ? 'text-red-500' : expiry.tone === 'warn' ? 'text-amber-600' : 'text-[var(--text-muted)]'
+                          }`}>
+                            <Clock size={10} />{expiry.label}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 flex-shrink-0 text-xs text-[var(--text-muted)]">
+                      <span className="flex items-center gap-1"><Eye size={11} />{Number(offer.views)}</span>
+                      <span className="flex items-center gap-1"><MousePointer size={11} />{Number(offer.clicks)}</span>
+                      <span className="flex items-center gap-1"><Bookmark size={11} />{Number(offer.saves)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-4 flex-shrink-0 text-xs text-[var(--text-muted)]">
-                    <span className="flex items-center gap-1"><Eye size={11} />{Number(offer.views)}</span>
-                    <span className="flex items-center gap-1"><MousePointer size={11} />{Number(offer.clicks)}</span>
-                    <span className="flex items-center gap-1"><Bookmark size={11} />{Number(offer.saves)}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="text-center py-10 text-sm text-[var(--text-muted)]">No offers yet</div>
@@ -701,14 +824,19 @@ export default function VendorDashboard() {
 }
 
 
+const QR_REGION_ID = 'redemption-qr-reader';
+
 function VerifyRedemptionCard() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ offer_title: string; customer: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
 
-  const verify = async () => {
-    const clean = code.trim().toUpperCase();
+  const verify = async (rawCode?: string) => {
+    const clean = (rawCode ?? code).trim().toUpperCase();
     if (clean.length !== 6) { setError('Enter the 6-character code'); return; }
     setBusy(true); setError(null); setResult(null);
     try {
@@ -720,6 +848,46 @@ function VerifyRedemptionCard() {
     } finally { setBusy(false); }
   };
 
+  const stopScan = useCallback(async () => {
+    const scanner = scannerRef.current;
+    scannerRef.current = null;
+    if (scanner) {
+      try { await scanner.stop(); scanner.clear(); } catch { /* already stopped */ }
+    }
+    setScanning(false);
+  }, []);
+
+  const startScan = async () => {
+    setScanError(null);
+    setScanning(true);
+    // Mounts the target <div> before Html5Qrcode looks for it.
+    await new Promise((r) => setTimeout(r, 0));
+    try {
+      const scanner = new Html5Qrcode(QR_REGION_ID);
+      scannerRef.current = scanner;
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          // The customer's QR encodes the raw redemption code directly
+          // (see offer_detail_screen.dart's QrImageView) — same string a
+          // vendor would otherwise type in by hand.
+          const clean = decodedText.trim().toUpperCase();
+          setCode(clean);
+          stopScan();
+          verify(clean);
+        },
+        () => { /* per-frame "no QR found yet" callback — expected, not an error */ },
+      );
+    } catch {
+      setScanError('Could not access camera. Check browser permissions.');
+      setScanning(false);
+      scannerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => { stopScan(); }, [stopScan]);
+
   return (
     <div className="card p-4 mb-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -727,7 +895,7 @@ function VerifyRedemptionCard() {
           <span className="text-lg">🎟️</span>
           <div>
             <p className="text-sm font-bold text-[var(--text)]">Verify Redemption</p>
-            <p className="text-[10px] text-[var(--text-muted)]">Enter the customer's in-store code</p>
+            <p className="text-[10px] text-[var(--text-muted)]">Enter the customer's in-store code, or scan their QR</p>
           </div>
         </div>
         <input
@@ -738,10 +906,24 @@ function VerifyRedemptionCard() {
           onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
           onKeyDown={(e) => e.key === 'Enter' && verify()}
         />
-        <button onClick={verify} disabled={busy} className="btn btn-primary btn-sm">
+        <button onClick={() => verify()} disabled={busy} className="btn btn-primary btn-sm">
           {busy ? 'Verifying…' : 'Verify'}
         </button>
+        <button
+          onClick={() => (scanning ? stopScan() : startScan())}
+          className="btn btn-secondary btn-sm flex items-center gap-1.5"
+          title="Scan customer's QR code"
+        >
+          <ScanLine size={14} /> {scanning ? 'Cancel Scan' : 'Scan QR'}
+        </button>
       </div>
+      {scanning && (
+        <div className="mt-3">
+          <div id={QR_REGION_ID} className="w-full max-w-[280px] mx-auto rounded-xl overflow-hidden border border-[var(--border)]" />
+          <p className="text-xs text-[var(--text-muted)] text-center mt-2">Point the camera at the customer's redemption QR code</p>
+        </div>
+      )}
+      {scanError && <p className="text-xs text-[var(--danger)] mt-2">{scanError}</p>}
       {error && <p className="text-xs text-[var(--danger)] mt-2">{error}</p>}
       {result && (
         <p className="text-xs font-semibold mt-2" style={{ color: 'var(--accent)' }}>

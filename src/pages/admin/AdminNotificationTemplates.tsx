@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { Bell, Plus, Pencil, Trash2, X, Save, Sparkles, Database, CheckCircle } from 'lucide-react';
+import { Bell, Plus, Pencil, Trash2, Save, Sparkles, Database, CheckCircle } from 'lucide-react';
 import BackButton from '../../components/BackButton';
+import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
 import toast from 'react-hot-toast';
 
@@ -214,42 +214,41 @@ export default function AdminNotificationTemplates() {
         </div>
       )}
 
-      {editing && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-md">
-            <div className="modal-header">
-              <h2 className="modal-title">{isNew ? 'New Template' : 'Edit Template'}</h2>
-              <button onClick={close} className="modal-close"><X size={18} /></button>
-            </div>
-            <div className="modal-body space-y-4">
-              <div>
-                <label className="modal-label">Type</label>
-                <select className="input" value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })}>
-                  {TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="modal-label">Title *</label>
-                <input className="input" value={editing.title ?? ''} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
-              </div>
-              <div>
-                <label className="modal-label">Body *</label>
-                <textarea className="input h-24 resize-none" value={editing.body ?? ''} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
-              </div>
-              <div>
-                <label className="modal-label">Route</label>
-                <input className="input" value={editing.route ?? '/feed'} onChange={(e) => setEditing({ ...editing, route: e.target.value })} />
-              </div>
-            </div>
-            <div className="modal-footer">
+      {editing && (
+        <Modal
+          onClose={close}
+          maxWidth="max-w-md"
+          title={isNew ? 'New Template' : 'Edit Template'}
+          footer={
+            <>
               <button onClick={close} className="btn btn-secondary flex-1">Cancel</button>
               <button onClick={save} disabled={saving} className="btn btn-primary flex-1">
                 <Save size={16} /> {saving ? 'Saving…' : 'Save'}
               </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div>
+              <label className="modal-label">Type</label>
+              <select className="input" value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })}>
+                {TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="modal-label">Title *</label>
+              <input className="input" value={editing.title ?? ''} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+            </div>
+            <div>
+              <label className="modal-label">Body *</label>
+              <textarea className="input h-24 resize-none" value={editing.body ?? ''} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+            </div>
+            <div>
+              <label className="modal-label">Route</label>
+              <input className="input" value={editing.route ?? '/feed'} onChange={(e) => setEditing({ ...editing, route: e.target.value })} />
             </div>
           </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </div>
   );

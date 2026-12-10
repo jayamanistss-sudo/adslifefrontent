@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react';
-import { MapPin, ChevronDown } from 'lucide-react';
+import { MapPin, ChevronDown, Check } from 'lucide-react';
 
 const RADIUS_OPTIONS = [
   { value: 0,    label: 'All areas' },
@@ -12,64 +12,101 @@ const RADIUS_OPTIONS = [
   { value: 100,  label: 'Within 100 km' },
 ];
 
+const MENU_W = 224;
+const MENU_H = 32 + RADIUS_OPTIONS.length * 40 + 16; // label + items + padding
+
+/** Where the fixed menu goes for a chip: below it, or above when there's no room. */
+function anchorFor(btn: HTMLButtonElement | null) {
+  const r = btn?.getBoundingClientRect();
+  if (!r) return null;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - MENU_W - 8));
+  // Open upwards when there's no room below (leaving space for the mobile
+  // bottom navigation bar) but there is above.
+  const roomBelow = window.innerHeight - 88 - r.bottom;
+  const top = roomBelow < MENU_H && r.top > MENU_H + 72 ? r.top - 4 - MENU_H : r.bottom + 4;
+  return { top, left };
+}
+
 interface Props {
   readonly radius: number;
   readonly onChange: (r: number) => void;
 }
 
+/**
+ * Distance filter chip. The menu is `position: fixed` under the chip so it
+ * isn't clipped when the chip sits in a horizontally scrolling toolbar.
+ */
 export default function NearbyDropdown({ radius, onChange }: Props) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = pos !== null;
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const tgt = e.target as Node;
+      if (btnRef.current?.contains(tgt) || menuRef.current?.contains(tgt)) return;
+      setPos(null);
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+    // Keep the menu attached to the chip while the page or the chip row scrolls
+    const follow = () => setPos(anchorFor(btnRef.current));
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', follow, { passive: true, capture: true });
+    window.addEventListener('resize', follow);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', follow, { capture: true });
+      window.removeEventListener('resize', follow);
+    };
+  }, [open]);
+
+  const toggle = () => setPos(open ? null : anchorFor(btnRef.current));
 
   const selected = RADIUS_OPTIONS.find((o) => o.value === radius) ?? RADIUS_OPTIONS[0];
+  const active = radius > 0;
 
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
-        onClick={() => setOpen((v) => !v)}
-        className={`filter-tab ${radius > 0 ? 'active' : ''}`}
+        ref={btnRef}
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`gchip ${active ? 'selected' : ''}`}
       >
-        <MapPin size={13} className={radius > 0 ? 'text-white' : 'text-primary'} />
-        {selected.label}
-        <ChevronDown size={12} className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        {active ? <Check size={16} /> : <MapPin size={16} />}
+        {active ? selected.label : 'Distance'}
+        <ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {open && (
-        <div className="absolute top-full mt-2 left-0 z-50 bg-[var(--surface)] rounded-2xl shadow-[var(--shadow-xl)] border border-[var(--border)] w-52 py-2 animate-fade-in">
-          <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider px-4 pb-1.5 pt-1">
-            Filter by distance
-          </p>
+      {pos && (
+        <div
+          ref={menuRef}
+          role="menu"
+          className="console-menu fixed"
+          style={{ top: pos.top, left: pos.left, width: MENU_W }}
+        >
+          <div className="console-menu-label">Distance from you</div>
           {RADIUS_OPTIONS.map((opt) => (
-            <label
+            <button
               key={opt.value}
-              className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-surface transition-colors group"
+              type="button"
+              role="menuitemradio"
+              aria-checked={radius === opt.value}
+              className="console-menu-item"
+              onClick={() => { onChange(opt.value); setPos(null); }}
             >
-              <input
-                type="radio"
-                name="nearby-radius"
-                value={opt.value}
-                checked={radius === opt.value}
-                onChange={() => { onChange(opt.value); setOpen(false); }}
-                className="accent-primary w-4 h-4 cursor-pointer"
-              />
-              <span className={`text-sm ${radius === opt.value ? 'font-semibold text-primary' : 'text-[var(--text-secondary)] group-hover:text-[var(--text)]'}`}>
-                {opt.label}
-              </span>
-              {radius === opt.value && (
-                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />
-              )}
-            </label>
+              <span className="flex-1">{opt.label}</span>
+              {radius === opt.value && <Check size={16} className="!text-[var(--primary)]" />}
+            </button>
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

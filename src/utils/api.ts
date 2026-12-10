@@ -85,10 +85,10 @@ export const endpoints = {
   emailChangeConfirm: "/auth/email-change/confirm",
 
   // Feed  (category / distance / filter / sort applied server-side)
-  feed: (_uid: number, lat: number, lng: number, page = 1, perPage = 20, q = "", category = "", distance = 0, filter = "", sort = "") =>
-    `/feed/personalized?lat=${lat}&lng=${lng}&page=${page}&per_page=${perPage}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}${distance ? `&distance=${distance}` : ""}${filter && filter !== "all" ? `&filter=${filter}` : ""}${sort && sort !== "default" ? `&sort=${sort}` : ""}`,
-  trending: (city: string, page = 1, perPage = 20, q = "", lat = 13.0827, lng = 80.2707, category = "", distance = 0, filter = "", sort = "") =>
-    `/feed/trending?city=${city}&lat=${lat}&lng=${lng}&page=${page}&per_page=${perPage}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}${distance ? `&distance=${distance}` : ""}${filter && filter !== "all" ? `&filter=${filter}` : ""}${sort && sort !== "default" ? `&sort=${sort}` : ""}`,
+  feed: (_uid: number, lat: number, lng: number, page = 1, perPage = 20, q = "", category = "", distance = 0, filter = "", sort = "", openNow = false) =>
+    `/feed/personalized?lat=${lat}&lng=${lng}&page=${page}&per_page=${perPage}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}${distance ? `&distance=${distance}` : ""}${filter && filter !== "all" ? `&filter=${filter}` : ""}${sort && sort !== "default" ? `&sort=${sort}` : ""}${openNow ? "&open_now=true" : ""}`,
+  trending: (city: string, page = 1, perPage = 20, q = "", lat = 13.0827, lng = 80.2707, category = "", distance = 0, filter = "", sort = "", openNow = false) =>
+    `/feed/trending?city=${city}&lat=${lat}&lng=${lng}&page=${page}&per_page=${perPage}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${encodeURIComponent(category)}` : ""}${distance ? `&distance=${distance}` : ""}${filter && filter !== "all" ? `&filter=${filter}` : ""}${sort && sort !== "default" ? `&sort=${sort}` : ""}${openNow ? "&open_now=true" : ""}`,
   nearby: (lat: number, lng: number, radius = 5, page = 1) =>
     `/feed/nearby?lat=${lat}&lng=${lng}&radius=${radius}&page=${page}`,
   interaction: "/feed/interaction",
@@ -169,6 +169,9 @@ export const endpoints = {
   groupDealsActive: (lat = 13.0827, lng = 80.2707) => `/group-deals/active?lat=${lat}&lng=${lng}`,
   groupDealJoin: (id: number) => `/group-deals/${id}/join`,
   groupDealStatus: (id: number) => `/group-deals/${id}/status`,
+  groupDealCreate: `/group-deals`,
+  groupDealBundleCandidates: (excludeVendorId: number, q = '') =>
+    `/group-deals/bundle-candidates?exclude_vendor_id=${excludeVendorId}${q ? `&q=${encodeURIComponent(q)}` : ''}`,
 
   // Spotlight
   spotlightActive: "/spotlight/active",
@@ -256,8 +259,8 @@ export const endpoints = {
   adminAnalyticsCampaigns: (days = 30) => `/admin/analytics/campaigns?days=${days}`,
   adminFeedConfig: "/admin/feed-config",
   adminFeedConfigReset: "/admin/feed-config/reset",
-  adminUsers: (search = "", status = "", limit = 30, offset = 0) =>
-    `/admin/users?search=${encodeURIComponent(search)}&status=${status}&limit=${limit}&offset=${offset}`,
+  adminUsers: (search = "", status = "", limit = 30, offset = 0, city = "", dateFrom = "", dateTo = "") =>
+    `/admin/users?search=${encodeURIComponent(search)}&status=${status}&limit=${limit}&offset=${offset}&city=${encodeURIComponent(city)}&dateFrom=${dateFrom}&dateTo=${dateTo}`,
   adminUserAction: (id: number) => `/admin/users/${id}`,
   adminUserDetail: (id: number) => `/admin/users/${id}`,
   adminUserAdminRole: (id: number) => `/admin/users/${id}/admin-role`,
@@ -266,8 +269,8 @@ export const endpoints = {
     `/admin/offers?search=${encodeURIComponent(search)}&category=${category}&status=${status}&limit=${limit}&offset=${offset}&vendorStatus=${vendorStatus}`,
   adminOfferAction: (id: number) => `/admin/offers/${id}`,
   adminOfferEdit: (id: number) => `/admin/offers/${id}/edit`,
-  adminVendors: (search = "", status = "", plan = "", limit = 30, offset = 0) =>
-    `/admin/vendors?search=${encodeURIComponent(search)}&status=${status}&plan=${plan}&limit=${limit}&offset=${offset}`,
+  adminVendors: (search = "", status = "", plan = "", limit = 30, offset = 0, city = "", dateFrom = "", dateTo = "") =>
+    `/admin/vendors?search=${encodeURIComponent(search)}&status=${status}&plan=${plan}&limit=${limit}&offset=${offset}&city=${encodeURIComponent(city)}&dateFrom=${dateFrom}&dateTo=${dateTo}`,
   adminVendorDetail: (id: number) => `/admin/vendors/${id}`,
   adminVendorAction: (id: number) => `/admin/vendors/${id}`,
   adminVendorsBulkPlan: "/admin/vendors/bulk-plan",
@@ -305,4 +308,17 @@ export const endpoints = {
 
   // Invite
   inviteEmail: "/invite/email",
+
+  // RBAC
+  myPermissions: "/admin/my-permissions",
+  permissionsCatalog: "/admin/permissions/catalog",
+  rbacRoles: "/admin/roles",
+  rbacRoleDetail: (id: number) => `/admin/roles/${id}`,
+  rbacRolePermissions: (id: number) => `/admin/roles/${id}/permissions`,
+  rbacEmployees: "/admin/employees",
+  rbacEmployeeRoles: (id: number) => `/admin/employees/${id}/roles`,
+
+  // Danger Zone
+  dangerZoneTables: "/admin/danger-zone/tables",
+  dangerZoneTruncate: "/admin/danger-zone/truncate",
 };

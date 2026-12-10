@@ -1,10 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { Plus, Pencil, Trash2, Save, X, ChevronDown, Database } from 'lucide-react';
+import { Plus, Pencil, Trash2, Save, ChevronDown, Database } from 'lucide-react';
 import { api, endpoints } from '../../utils/api';
 import toast from 'react-hot-toast';
 import CategoryIcon from '../../components/CategoryIcon';
 import BackButton from '../../components/BackButton';
+import { Modal } from '../../components/ui/Modal';
 
 interface Category {
   id: number;
@@ -250,21 +250,25 @@ export default function AdminCategories() {
       </div>
 
       {/* Edit / Create Modal */}
-      {editing && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-md">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">
-                  {isNew ? 'Add Category' : 'Edit Category'}
-                </h2>
-                <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1"></span>
-              </div>
-              <button onClick={closeEdit} className="modal-close">
-                <X size={18} />
+      {editing && (
+        <Modal
+          onClose={closeEdit}
+          maxWidth="max-w-md"
+          title={isNew ? 'Add Category' : 'Edit Category'}
+          footer={
+            <>
+              <button onClick={closeEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
+              <button
+                onClick={save}
+                disabled={saving}
+                className="btn btn-primary flex-1 py-2.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+              >
+                <Save size={16} /> {saving ? 'Saving…' : 'Save'}
               </button>
-            </div>
-            <div className="modal-body space-y-4">
+            </>
+          }
+        >
+            <div className="space-y-4">
               <div>
                 <label className="modal-label">Icon</label>
                 <div className="flex items-center gap-3">
@@ -347,35 +351,30 @@ export default function AdminCategories() {
                 </div>
               )}
             </div>
-            <div className="modal-footer">
-              <button onClick={closeEdit} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
-              <button
-                onClick={save}
-                disabled={saving}
-                className="btn btn-primary flex-1 py-2.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
-              >
-                <Save size={16} /> {saving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
 
       {/* Delete Confirm */}
-      {deleteId && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-sm">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">Delete Category?</h2>
-                <span className="block w-8 h-[2.5px] bg-red-500 rounded-full mt-1"></span>
-              </div>
-              <button onClick={() => setDeleteId(null)} className="modal-close">
-                <X size={18} />
+      {deleteId && (
+        <Modal
+          onClose={() => setDeleteId(null)}
+          maxWidth="max-w-sm"
+          title="Delete Category?"
+          titleAccentClassName="bg-red-500"
+          footer={
+            <>
+              <button onClick={() => setDeleteId(null)} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
+              <button
+                onClick={confirmDelete}
+                disabled={checkingUsage || (!!deleteUsage && deleteUsage > 0 && !reassignTo)}
+                className="btn bg-red-500 hover:bg-red-600 text-white flex-1 py-2.5 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
+              >
+                Delete
               </button>
-            </div>
-            <div className="modal-body space-y-3">
+            </>
+          }
+        >
+            <div className="space-y-3">
               <p className="text-sm text-[var(--text)] font-semibold">
                 Delete "{categories.find(c => c.id === deleteId)?.name}"?
               </p>
@@ -403,19 +402,7 @@ export default function AdminCategories() {
                 </p>
               )}
             </div>
-            <div className="modal-footer">
-              <button onClick={() => setDeleteId(null)} className="btn btn-secondary flex-1 py-2.5">Cancel</button>
-              <button
-                onClick={confirmDelete}
-                disabled={checkingUsage || (!!deleteUsage && deleteUsage > 0 && !reassignTo)}
-                className="btn bg-red-500 hover:bg-red-600 text-white flex-1 py-2.5 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
     </div>
   );

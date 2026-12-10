@@ -1,7 +1,6 @@
 import { memo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Clock, Bookmark, Eye, Heart, Play, Pause, BadgeCheck, ShieldCheck } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { MapPin, Clock, Bookmark, Eye, Heart, Play, Pause, BadgeCheck, ShieldCheck, Flame, Tag } from 'lucide-react';
 import type { Offer } from '../types';
 import { useUserStore } from '../store/useUserStore';
 import { useSavedStore } from '../store/useSavedStore';
@@ -30,7 +29,7 @@ const CATEGORY_FALLBACK: Record<string, string> = {
   automotive: '🚗', gifting: '🎁', salon: '✂️',
 };
 
-function OfferCard({ offer, onSave, index = 0 }: Props) {
+function OfferCard({ offer, onSave }: Props) {
   const { user } = useUserStore();
   const { isSaved, save, unsave } = useSavedStore();
   const navigate = useNavigate();
@@ -67,17 +66,16 @@ function OfferCard({ offer, onSave, index = 0 }: Props) {
   const isExpiring = tl === 'Ending soon' || tl === 'Expired';
 
   return (
-    <motion.div
-      className="card-grand card-shine relative overflow-hidden cursor-pointer group h-full flex flex-col p-0"
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label={offer.title}
+      className="card card-hover relative overflow-hidden cursor-pointer group h-full flex flex-col p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
       onClick={handleCardClick}
-      initial={{ opacity: 0, y: 28, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 280, damping: 24, delay: index * 0.04 }}
-      whileHover={{ y: -6, transition: { duration: 0.25 } }}
-      whileTap={{ scale: 0.98 }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleCardClick(); }}
     >
       {/* Image */}
-      <div className="relative h-[108px] sm:h-auto sm:aspect-[4/3] overflow-hidden bg-[var(--surface-2)]">
+      <div className="relative aspect-[4/3] overflow-hidden bg-[var(--surface-2)]">
         {hasVideo && videoPlaying ? (
           <video
             ref={videoRef}
@@ -89,190 +87,128 @@ function OfferCard({ offer, onSave, index = 0 }: Props) {
         ) : offer.bannerUrl || offer.imageUrl ? (
           <img
             src={offer.bannerUrl || offer.imageUrl}
-            alt={offer.title}
+            alt=""
             loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+            className="w-full h-full object-cover"
             onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[var(--primary-light)] to-[var(--surface-2)]">
-            <span className="text-5xl opacity-40">{CATEGORY_FALLBACK[offer.category ?? ''] ?? '🏷️'}</span>
+          <div className="w-full h-full flex items-center justify-center">
+            <span className="text-4xl opacity-50" aria-hidden>{CATEGORY_FALLBACK[offer.category ?? ''] ?? '🏷️'}</span>
           </div>
         )}
 
-        {!videoPlaying && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent pointer-events-none" />
-        )}
-
         {hasVideo && (
-          <button onClick={toggleVideo} className="absolute inset-0 flex items-center justify-center group/vid">
-            <div className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 ${
-              videoPlaying
-                ? 'bg-black/60 opacity-0 group-hover/vid:opacity-100'
-                : 'bg-[var(--primary)]/90 group-hover/vid:scale-110'
+          <button type="button" onClick={toggleVideo} aria-label={videoPlaying ? 'Pause video' : 'Play video'}
+            className="absolute inset-0 flex items-center justify-center group/vid">
+            <span className={`w-10 h-10 rounded-full flex items-center justify-center bg-black/60 text-white transition-opacity ${
+              videoPlaying ? 'opacity-0 group-hover/vid:opacity-100' : ''
             }`}>
-              {videoPlaying ? <Pause size={18} className="text-white" /> : <Play size={18} className="text-white ml-0.5" />}
-            </div>
+              {videoPlaying ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
+            </span>
           </button>
         )}
 
-        {/* Hot badge */}
-        {isHot && !videoPlaying && (
-          <motion.div
-            initial={{ scale: 0, x: -10 }}
-            animate={{ scale: 1, x: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 18, delay: index * 0.04 + 0.15 }}
-            className="absolute top-1.5 left-1.5 sm:top-3 sm:left-3 z-20 flex items-center gap-1 text-white text-[9px] sm:text-[11px] font-bold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full badge-hot"
-            style={{ background: 'var(--danger)' }}
-          >
-            🔥 Hot
-          </motion.div>
-        )}
-
-        {/* Discount badge */}
-        {discount > 0 && !videoPlaying && (
-          <motion.div
-            initial={{ scale: 0, rotate: -15 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 16, delay: index * 0.04 + 0.1 }}
-            className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 z-20 gradient-bg text-white text-[9px] sm:text-[11px] font-bold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-md badge-shine"
-          >
-            {discount}% OFF
-          </motion.div>
+        {/* Badges */}
+        {!videoPlaying && (discount > 0 || isHot) && (
+          <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1">
+            {discount > 0 && (
+              <span className="inline-flex items-center h-6 px-2 rounded-md text-[11px] sm:text-xs font-medium bg-[var(--primary)] text-[var(--on-primary)]">
+                {discount}% off
+              </span>
+            )}
+            {isHot && (
+              <span className="inline-flex items-center gap-0.5 h-6 px-1.5 sm:px-2 rounded-md text-[11px] sm:text-xs font-medium bg-[var(--surface)] text-[var(--danger)]">
+                <Flame size={12} /> Hot
+              </span>
+            )}
+          </div>
         )}
 
         {/* Save button */}
         <button
+          type="button"
           onClick={handleSave}
           aria-label={saved ? 'Remove from saved' : 'Save offer'}
-          className={`absolute bottom-1.5 right-1.5 sm:bottom-3 sm:right-3 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-md transition-all duration-300 ${
-            saved
-              ? 'bg-[var(--surface)] text-[var(--primary)] scale-110 ring-2 ring-[var(--primary)]'
-              : 'bg-[var(--surface)]/80 text-[var(--text-muted)] hover:text-[var(--primary)] hover:scale-110'
+          aria-pressed={saved}
+          className={`absolute top-1.5 right-1.5 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-[var(--surface)] shadow-[var(--elev-1)] transition-colors ${
+            saved ? 'text-[var(--primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
           }`}
         >
-          <Bookmark size={12} className="sm:hidden" fill={saved ? 'currentColor' : 'none'} />
-          <Bookmark size={15} className="hidden sm:block" fill={saved ? 'currentColor' : 'none'} />
+          <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
         </button>
       </div>
 
       {/* Content */}
-      <div className="px-2.5 pt-2.5 pb-2.5 sm:px-4 sm:pt-4 sm:pb-5 flex-grow flex flex-col">
+      <div className="p-3 sm:p-4 flex-grow flex flex-col">
 
         {/* Business row */}
-        <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-3">
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            {offer.vendorLogo ? (
-              <img
-                src={offer.vendorLogo}
-                alt=""
-                loading="lazy"
-                className="w-6 h-6 sm:w-11 sm:h-11 rounded-full object-cover flex-shrink-0 ring-2 ring-[var(--primary-light)]"
-              />
-            ) : (
-              <div className="w-6 h-6 sm:w-11 sm:h-11 rounded-full bg-[var(--primary-light)] flex items-center justify-center flex-shrink-0 ring-2 ring-[var(--primary-light)]">
-                <span className="text-[10px] sm:text-xs font-extrabold text-[var(--primary)]">{offer.businessName?.[0]?.toUpperCase()}</span>
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] sm:text-[13px] font-bold text-[var(--text)] truncate leading-tight">{offer.businessName}</span>
-                {offer.vendorBadgeTier && offer.vendorBadgeTier !== 'none' && (
-                  <span title={offer.vendorBadgeTier === 'premium' ? 'Premium verified' : 'Verified'}>
-                    <BadgeCheck
-                      size={12}
-                      style={{ color: offer.vendorBadgeTier === 'premium' ? '#F59E0B' : 'var(--info)' }}
-                      className="flex-shrink-0 sm:hidden"
-                    />
-                    <BadgeCheck
-                      size={14}
-                      style={{ color: offer.vendorBadgeTier === 'premium' ? '#F59E0B' : 'var(--info)' }}
-                      className="flex-shrink-0 hidden sm:block"
-                    />
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1 text-[9px] sm:text-[11px] text-[var(--text-muted)] mt-0.5">
-                <MapPin size={8} className="flex-shrink-0 sm:hidden" />
-                <MapPin size={9} className="flex-shrink-0 hidden sm:block" />
-                <span className="truncate">{offer.vendorCity || 'Nearby'}</span>
-              </div>
-            </div>
-          </div>
-
+        <div className="flex items-center gap-2 mb-1.5 min-w-0">
+          {offer.vendorLogo ? (
+            <img src={offer.vendorLogo} alt="" loading="lazy" className="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover flex-shrink-0" />
+          ) : (
+            <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full tone-orange flex items-center justify-center flex-shrink-0 text-[10px] sm:text-[11px] font-medium">
+              {offer.businessName?.[0]?.toUpperCase()}
+            </span>
+          )}
+          <span className="text-xs text-[var(--text-secondary)] truncate">{offer.businessName}</span>
+          {offer.vendorBadgeTier && offer.vendorBadgeTier !== 'none' && (
+            <span title={offer.vendorBadgeTier === 'premium' ? 'Premium verified' : 'Verified'} className="flex-shrink-0 -ml-1">
+              <BadgeCheck size={14} style={{ color: offer.vendorBadgeTier === 'premium' ? 'var(--warning)' : '#1A73E8' }} />
+            </span>
+          )}
           {offer.isFeatured && (
-            <div className="badge badge-accent flex-shrink-0 whitespace-nowrap hidden sm:flex">
-              <ShieldCheck size={11} className="flex-shrink-0" />
-              Trusted
-            </div>
+            <span className="badge badge-accent text-[11px] flex-shrink-0 ml-auto hidden sm:inline-flex">
+              <ShieldCheck size={11} /> Trusted
+            </span>
           )}
         </div>
 
         {/* Title */}
-        <h3 className="font-heading font-bold text-[var(--text)] text-[0.7rem] sm:text-[0.93rem] leading-snug mb-1.5 sm:mb-3 line-clamp-2 group-hover:text-[var(--primary)] transition-colors duration-200">
+        <h3 className="text-[0.8125rem] sm:text-[0.9375rem] font-medium text-[var(--text)] leading-snug mb-2 line-clamp-2">
           {offer.title}
         </h3>
 
         {/* Price */}
         {(offer.offerPrice ?? 0) > 0 ? (
-          <div className="flex items-center gap-1.5 sm:gap-2.5 mb-1.5 sm:mb-4 flex-wrap">
-            <span className="font-heading font-extrabold text-[var(--primary)] text-base sm:text-2xl leading-none">₹{offer.offerPrice}</span>
+          <div className="flex items-baseline gap-1.5 sm:gap-2 mb-2 flex-wrap">
+            <span className="text-base sm:text-lg font-medium text-[var(--text)] leading-none">₹{offer.offerPrice}</span>
             {(offer.originalPrice ?? 0) > 0 && (
               <span className="text-xs sm:text-sm text-[var(--text-muted)] line-through leading-none">₹{offer.originalPrice}</span>
             )}
             {savings > 0 && (
-              <span className="badge badge-primary whitespace-nowrap hidden sm:inline-flex">
-                🏷️ Save ₹{savings}
-              </span>
+              <span className="text-xs text-[var(--accent)] font-medium hidden sm:inline">Save ₹{savings}</span>
             )}
           </div>
         ) : offer.couponCode ? (
-          <div className="mb-1.5 sm:mb-4">
-            <div className="inline-flex items-center gap-1.5 bg-[var(--primary-light)] border border-dashed border-[var(--primary-border)] px-2.5 py-1 rounded-lg text-xs font-mono text-[var(--primary)]">
-              🏷️ {offer.couponCode}
-            </div>
+          <div className="mb-2">
+            <span className="inline-flex items-center gap-1 bg-[var(--surface-2)] px-2 py-0.5 rounded-md text-xs font-mono font-medium text-[var(--text)]">
+              <Tag size={12} className="text-[var(--text-secondary)]" /> {offer.couponCode}
+            </span>
           </div>
-        ) : (
-          <div className="mb-1.5 sm:mb-4" />
-        )}
+        ) : null}
 
-        {/* Stats footer */}
-        <div className="flex items-stretch pt-1.5 sm:pt-3 border-t border-[var(--border)] mt-auto">
-          <div className="flex-1 flex flex-col items-center gap-0.5 py-0.5">
-            <div className="flex items-center gap-1">
-              <Eye size={11} className="text-[var(--text-muted)] sm:hidden" />
-              <Eye size={14} className="text-[var(--text-muted)] hidden sm:block" />
-              <span className="font-semibold text-[var(--text)] text-[11px] sm:text-[13px]">{offer.views ?? 0}</span>
-            </div>
-            <span className="text-[8px] sm:text-[10px] text-[var(--text-muted)]">Views</span>
-          </div>
-
-          <div className="w-px bg-[var(--border)] self-stretch my-0.5" />
-
-          <div className="flex-1 flex flex-col items-center gap-0.5 py-0.5">
-            <div className="flex items-center gap-1">
-              <Heart size={11} className="text-[var(--text-muted)] sm:hidden" />
-              <Heart size={14} className="text-[var(--text-muted)] hidden sm:block" />
-              <span className="font-semibold text-[var(--text)] text-[11px] sm:text-[13px]">{offer.saves ?? 0}</span>
-            </div>
-            <span className="text-[8px] sm:text-[10px] text-[var(--text-muted)]">Saves</span>
-          </div>
-
-          <div className="w-px bg-[var(--border)] self-stretch my-0.5" />
-
-          <div className="flex-1 flex flex-col items-center gap-0.5 py-0.5">
-            <div className="flex items-center gap-1">
-              <Clock size={11} className="sm:hidden" style={{ color: isExpiring ? 'var(--danger)' : 'var(--text-muted)' }} />
-              <Clock size={14} className="hidden sm:block" style={{ color: isExpiring ? 'var(--danger)' : 'var(--text-muted)' }} />
-              <span className="font-semibold text-[11px] sm:text-[13px]" style={{ color: isExpiring ? 'var(--danger)' : 'var(--text)' }}>
-                {tl || '--'}
-              </span>
-            </div>
-            <span className="text-[8px] sm:text-[10px] text-[var(--text-muted)]">Ends</span>
-          </div>
+        {/* Meta row */}
+        <div className="mt-auto pt-2 flex items-center gap-3 text-[11px] sm:text-xs text-[var(--text-secondary)] min-w-0">
+          <span className="flex items-center gap-1 min-w-0">
+            <MapPin size={12} className="flex-shrink-0" />
+            <span className="truncate">{offer.vendorCity || 'Nearby'}</span>
+          </span>
+          <span className="flex items-center gap-1 flex-shrink-0" title="Views">
+            <Eye size={12} /> {offer.views ?? 0}
+          </span>
+          <span className="hidden sm:flex items-center gap-1 flex-shrink-0" title="Saves">
+            <Heart size={12} /> {offer.saves ?? 0}
+          </span>
+          {tl && (
+            <span className="flex items-center gap-1 flex-shrink-0 ml-auto" title="Ends"
+              style={{ color: isExpiring ? 'var(--danger)' : undefined }}>
+              <Clock size={12} /> {tl}
+            </span>
+          )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 

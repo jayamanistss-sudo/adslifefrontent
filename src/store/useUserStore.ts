@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { User } from "../types";
 import { registerPushToken, unregisterPushToken } from "../services/pushNotifications";
 import { connectNotificationSocket, disconnectNotificationSocket } from "../services/notificationSocket";
+import { usePermissionStore } from "./usePermissionStore";
 
 interface UserState {
   user: User | null;
@@ -74,5 +75,6 @@ export const useUserStore = create<UserState>((set) => ({
     disconnectNotificationSocket();
     localStorage.removeItem("adslife_user");
     set({ user: null, isAuthenticated: false });
+    usePermissionStore.getState().reset();
   },
 }));

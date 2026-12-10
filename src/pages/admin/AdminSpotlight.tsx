@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { CheckCircle, XCircle, Star, Play, X } from 'lucide-react';
+import { CheckCircle, XCircle, Star, Play } from 'lucide-react';
 import BackButton from '../../components/BackButton';
+import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
 import toast from 'react-hot-toast';
 
@@ -67,20 +67,37 @@ export default function AdminSpotlight() {
       </div>
 
       {/* Review modal */}
-      {selected && createPortal(
-        <div className="modal-overlay">
-          <div className="modal-content max-w-lg">
-            <div className="modal-header">
-              <div className="flex flex-col">
-                <h2 className="modal-title">Review Request</h2>
-                <span className="block w-8 h-[2.5px] bg-[var(--primary)] rounded-full mt-1"></span>
-              </div>
-              <button onClick={() => { setSelected(null); setNote(''); }} className="modal-close">
-                <X size={18} />
+      {selected && (
+        <Modal
+          onClose={() => { setSelected(null); setNote(''); }}
+          maxWidth="max-w-lg"
+          title="Review Request"
+          footer={
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-3 w-full">
+              <button
+                onClick={() => { setSelected(null); setNote(''); }}
+                className="btn btn-secondary w-full sm:w-auto px-5 py-2.5"
+              >
+                Cancel
               </button>
+              <div className="flex gap-2 w-full sm:w-auto">
+                <button
+                  onClick={() => action(selected.id, 'reject')}
+                  className="btn btn-danger flex-1 sm:flex-initial px-5 py-2.5 flex items-center justify-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+                >
+                  <XCircle size={15} /> Reject
+                </button>
+                <button
+                  onClick={() => action(selected.id, 'approve')}
+                  className="btn btn-primary flex-1 sm:flex-initial px-5 py-2.5 flex items-center justify-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
+                >
+                  <CheckCircle size={15} /> Approve
+                </button>
+              </div>
             </div>
-
-            <div className="modal-body space-y-4">
+          }
+        >
+            <div className="space-y-4">
               <div>
                 <h3 className="font-bold text-base text-[var(--text)]">{selected.title}</h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">{selected.business_name} · {selected.city}</p>
@@ -125,32 +142,7 @@ export default function AdminSpotlight() {
                 />
               </div>
             </div>
-
-            <div className="modal-footer flex-col sm:flex-row sm:justify-between gap-3">
-              <button
-                onClick={() => { setSelected(null); setNote(''); }}
-                className="btn btn-secondary w-full sm:w-auto px-5 py-2.5"
-              >
-                Cancel
-              </button>
-              <div className="flex gap-2 w-full sm:w-auto">
-                <button
-                  onClick={() => action(selected.id, 'reject')}
-                  className="btn btn-danger flex-1 sm:flex-initial px-5 py-2.5 flex items-center justify-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
-                >
-                  <XCircle size={15} /> Reject
-                </button>
-                <button
-                  onClick={() => action(selected.id, 'approve')}
-                  className="btn btn-primary flex-1 sm:flex-initial px-5 py-2.5 flex items-center justify-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-transform"
-                >
-                  <CheckCircle size={15} /> Approve
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
+        </Modal>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

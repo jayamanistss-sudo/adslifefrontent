@@ -608,7 +608,7 @@ export default function Settings() {
   if (!user) return null;
 
   return (
-    <div className="max-w-2xl mx-auto pb-20 sm:pb-6 px-4 space-y-5">
+    <div className="max-w-2xl mx-auto pb-6 space-y-5">
       <div>
         <h1 className="font-heading font-extrabold text-2xl text-[var(--text)]">Settings</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">Manage your account, contact details and preferences</p>

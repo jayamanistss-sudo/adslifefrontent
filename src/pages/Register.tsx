@@ -241,7 +241,7 @@ export default function Register() {
 
           {/* Google */}
           <div className="auth-stagger-2">
-            <GoogleAuthButton label="Sign up with Google" />
+            <GoogleAuthButton label="Sign up with Google" refCode={refCode} />
           </div>
 
           {/* Divider */}

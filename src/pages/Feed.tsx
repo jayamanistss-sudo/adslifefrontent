@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  TrendingUp, Zap, Clock, WifiOff, LogIn, ChevronLeft, ChevronRight,
-  LayoutGrid, List, X, SlidersHorizontal, ChevronDown, Eye, Bookmark, MapPin,
-  Flame, Tag, Plus, Map as MapIcon,
+  TrendingUp, Zap, Clock, WifiOff, ChevronLeft, ChevronRight, ChevronUp,
+  LayoutGrid, List, X, ArrowUpDown, ChevronDown, Eye, Bookmark, MapPin,
+  Flame, Tag, Map as MapIcon, Check, Gift, AlertCircle, SearchX,
 } from 'lucide-react';
 import { EmptyState } from '../components/ui/EmptyState';
 import PullToRefresh from '../components/ui/PullToRefresh';
@@ -12,17 +11,13 @@ import NearbyDropdown from '../components/NearbyDropdown';
 import OfferCard from '../components/OfferCard';
 import CategoryIcon from '../components/CategoryIcon';
 import SpotlightHero from '../components/SpotlightHero';
+import { SuggestedRail, FlashRail } from '../components/HomeRails';
+import { useLocaleStore } from '../store/useLocaleStore';
+import { t } from '../i18n/translate';
 import { useUserStore } from '../store/useUserStore';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { api, endpoints } from '../utils/api';
 import type { Offer } from '../types';
-
-const CATEGORY_GRADIENTS = [
-  'from-blue-400 to-indigo-600', 'from-pink-400 to-rose-500',
-  'from-amber-400 to-yellow-600', 'from-emerald-400 to-teal-600',
-  'from-purple-400 to-violet-600', 'from-orange-400 to-red-500',
-];
-const gradientFor = (i: number) => CATEGORY_GRADIENTS[i % CATEGORY_GRADIENTS.length];
 
 const FILTER_TABS = [
   { key: 'all',      label: 'All',         icon: LayoutGrid },
@@ -67,6 +62,7 @@ type Category = { id: number; name: string; slug: string; icon: string; sort_ord
 
 export default function Feed() {
   const { user } = useUserStore();
+  const { locale } = useLocaleStore();
   const geo = useGeolocation();
   // Seed the feed with the user's last-known saved location so the very first
   // load is already ordered by their area (not the Chennai default). The moment
@@ -82,6 +78,7 @@ export default function Feed() {
   const [isOnline, setIsOnline]             = useState(globalThis.navigator.onLine);
   const [activeFilter, setActiveFilter]     = useState('all');
   const [nearbyRadius, setNearbyRadius]     = useState(0);
+  const [openNow, setOpenNow]               = useState(false);
   const [search, setSearch]                 = useState(urlQuery);
   const [sortKey, setSortKey]               = useState('default');
   const [page, setPage]                     = useState(1);
@@ -121,8 +118,8 @@ export default function Feed() {
       const flt = activeFilter === 'all' ? '' : activeFilter;
       const cat = activeCategory || '';
       const r = user
-        ? await api.get(endpoints.feed(user.id, lat || 13.08, lng || 80.27, page, perPage, search, cat, nearbyRadius, flt, sortKey), { signal: controller.signal })
-        : await api.get(endpoints.trending(cityParam, page, perPage, search, lat || 13.08, lng || 80.27, cat, nearbyRadius, flt, sortKey), { signal: controller.signal });
+        ? await api.get(endpoints.feed(user.id, lat || 13.08, lng || 80.27, page, perPage, search, cat, nearbyRadius, flt, sortKey, openNow), { signal: controller.signal })
+        : await api.get(endpoints.trending(cityParam, page, perPage, search, lat || 13.08, lng || 80.27, cat, nearbyRadius, flt, sortKey, openNow), { signal: controller.signal });
       if (r.data.success) {
         setApiOffers((r.data.data ?? []).map(mapApiOffer));
         setTotalOffers(r.data.total ?? 0);
@@ -136,7 +133,7 @@ export default function Feed() {
   };
 
   useEffect(() => { fetchOffers(); },
-    [user?.id, lat, lng, search, activeCategory, nearbyRadius, activeFilter, sortKey, page]);
+    [user?.id, lat, lng, search, activeCategory, nearbyRadius, activeFilter, sortKey, page, openNow]);
   const handleRefresh = async () => { await fetchOffers(); };
 
   useEffect(() => {
@@ -167,404 +164,423 @@ export default function Feed() {
   const currentSort = SORT_OPTIONS.find(s => s.key === sortKey)!;
   const activeCatObj = allCategories.find(c => c.slug === activeCategory);
 
+  // Close the sort menu on an outside click
+  const sortRef = useRef<HTMLDivElement>(null);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sortOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const tgt = e.target as Node;
+      if (sortRef.current?.contains(tgt) || sortMenuRef.current?.contains(tgt)) return;
+      setSortOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [sortOpen]);
+
+  const clearSearch = () => { setSearch(''); navigate('/feed', { replace: true }); };
+  const showRails = !search && !activeCategory && activeFilter === 'all' && sortKey === 'default';
+  const resultTitle = search
+    ? `Results for “${search}”`
+    : activeCatObj?.name ?? FILTER_TABS.find(f => f.key === activeFilter)?.label ?? 'All';
+
+  const pageItems = Array.from({ length: totalPages }, (_, i) => i + 1)
+    .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 2)
+    .reduce<(number | '...')[]>((acc, p, i, arr) => {
+      if (i > 0 && (p as number) - (arr[i - 1] as number) > 1) acc.push('...');
+      acc.push(p);
+      return acc;
+    }, []);
+
   return (
     <PullToRefresh onRefresh={handleRefresh}>
+      <div className="max-w-[1400px] mx-auto">
 
       {/* ── System banners ── */}
       {!user && (
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-0 py-3 mb-4 rounded-xl border border-[var(--primary-border)] bg-[var(--primary-light)]">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--text)]">Sign in to save offers &amp; earn rewards</p>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5 hidden sm:block">Join free — unlock saves, coins &amp; leaderboard</p>
+        <div className="flex items-center gap-3 sm:gap-4 px-4 py-3 mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <span className="tone-orange w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0">
+            <Gift size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-[var(--text)]">{t('Sign in to save offers & earn rewards', locale)}</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5 hidden sm:block">Join free — unlock saves, coins &amp; leaderboard</p>
           </div>
-          <div className="flex flex-shrink-0 gap-2">
-            <Link to="/login"    className="btn btn-primary btn-sm"><LogIn size={13} /> Login</Link>
-            <Link to="/register" className="btn btn-secondary btn-sm hidden sm:inline-flex">Sign Up</Link>
+          <div className="flex flex-shrink-0 items-center gap-1">
+            <Link to="/register" className="btn btn-ghost btn-sm hidden sm:inline-flex text-[var(--primary)]">{t('Sign Up', locale)}</Link>
+            <Link to="/login" className="btn btn-primary btn-sm">{t('Login', locale)}</Link>
           </div>
         </div>
       )}
       {!isOnline && (
-        <div className="mb-4 bg-[var(--warning-light)] border border-[rgba(245,158,11,0.2)] rounded-xl px-4 py-2.5 flex items-center gap-2 text-[var(--text-secondary)] text-sm">
-          <WifiOff size={15} className="text-amber-500 flex-shrink-0" />
-          <span>You are offline — showing cached data</span>
+        <div role="status" className="mb-4 tone-amber rounded-xl px-4 py-3 flex items-center gap-3 text-sm">
+          <WifiOff size={18} className="flex-shrink-0" />
+          <span className="text-[var(--text)]">You are offline — showing cached data</span>
         </div>
       )}
       {error && (
-        <div className="mb-4 bg-[var(--danger-light)] border border-[rgba(239,68,68,0.18)] rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 text-sm">
-          <span className="text-[var(--text-secondary)]">{error}</span>
-          <button onClick={() => { setError(null); globalThis.location.reload(); }}
-            className="flex-shrink-0 text-xs font-semibold text-[var(--danger)] underline">Retry</button>
+        <div role="alert" className="mb-4 bg-[var(--danger-light)] rounded-xl px-4 py-3 flex items-center gap-3 text-sm">
+          <AlertCircle size={18} className="flex-shrink-0 text-[var(--danger)]" />
+          <span className="flex-1 text-[var(--text)]">{error}</span>
+          <button type="button" onClick={() => { setError(null); globalThis.location.reload(); }}
+            className="btn btn-ghost btn-sm flex-shrink-0 text-[var(--danger)]">Retry</button>
         </div>
       )}
 
       {/* ── Banner ads carousel (vendor-submitted, approved/live) ── */}
       <SpotlightHero onExplore={() => { window.scrollBy({ top: 400, behavior: 'smooth' }); }} />
 
-      {/* ── Category pills (wrapped, with View More) ── */}
+      {/* ── Category chips ── */}
       {allCategories.length > 0 && (
-        <div className="mb-4">
-          <div className="flex flex-wrap gap-2">
+        <section aria-label="Categories" className="mb-5">
+          <div className={`flex gap-2 ${showMoreCats ? 'flex-wrap' : 'overflow-x-auto scrollbar-hide sm:flex-wrap sm:overflow-visible'} -mx-4 px-4 sm:mx-0 sm:px-0`}>
             <button
+              type="button"
+              aria-pressed={!activeCategory}
               onClick={() => { setActiveCategory(null); setPage(1); }}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                !activeCategory
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-[var(--shadow-primary)]'
-                  : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
-              }`}
+              className={`gchip ${!activeCategory ? 'selected' : ''}`}
             >
-              <LayoutGrid size={11} /> All
+              {!activeCategory ? <Check size={16} /> : <LayoutGrid size={16} />} All
             </button>
-            {(showMoreCats ? allCategories : allCategories.slice(0, CATS_LIMIT)).map((cat, i) => {
+            {(showMoreCats ? allCategories : allCategories.slice(0, CATS_LIMIT)).map((cat) => {
               const active = activeCategory === cat.slug;
               return (
                 <button
                   key={cat.slug}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => { setActiveCategory(active ? null : cat.slug); setPage(1); }}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                    active
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-[var(--shadow-primary)]'
-                      : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
-                  }`}
+                  className={`gchip ${active ? 'selected' : ''}`}
                 >
-                  <span className={`w-4 h-4 rounded-full bg-gradient-to-br ${gradientFor(i)} flex items-center justify-center flex-shrink-0`}>
-                    <CategoryIcon name={cat.icon} size={9} className="text-white" />
-                  </span>
+                  {active ? <Check size={16} /> : <CategoryIcon name={cat.icon} size={16} />}
                   {cat.name}
                 </button>
               );
             })}
             {allCategories.length > CATS_LIMIT && (
               <button
+                type="button"
                 onClick={() => setShowMoreCats(v => !v)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-dashed border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary-light)] transition-all"
+                className="gchip border-transparent text-[var(--primary)] hover:text-[var(--primary)]"
+                aria-expanded={showMoreCats}
               >
-                {showMoreCats ? (
-                  <><ChevronLeft size={11} /> View Less</>
-                ) : (
-                  <><Plus size={11} /> {allCategories.length - CATS_LIMIT} more</>
-                )}
+                {showMoreCats
+                  ? <><ChevronUp size={16} /> Show less</>
+                  : <><ChevronDown size={16} /> {allCategories.length - CATS_LIMIT} more</>}
               </button>
             )}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* ── Filter + sort bar ── */}
-      <div className="flex items-center gap-2 mb-5">
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide flex-1 min-w-0 pb-0.5">
-          {FILTER_TABS.map(({ key, label, icon: Icon }) => (
-            <button key={key}
-              onClick={() => { setActiveFilter(key); setPage(1); }}
-              className={`relative flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold flex-shrink-0 border transition-colors ${
-                activeFilter === key
-                  ? 'text-white border-transparent'
-                  : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
-              }`}>
-              {activeFilter === key && (
-                <motion.span layoutId="feedTabPill"
-                  className="absolute inset-0 rounded-full gradient-bg shadow-[var(--shadow-primary)]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon size={12} /> {label}
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* ── Home rails — only on the default, unfiltered view (mirrors
+          feed_screen.dart's rails-vs-resultsMode split on mobile) ── */}
+      {showRails && (
+        <>
+          <SuggestedRail offers={allOffers} loading={loading && allOffers.length === 0} />
+          <FlashRail lat={lat || 13.0827} lng={lng || 80.2707} />
+        </>
+      )}
 
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <NearbyDropdown radius={nearbyRadius} onChange={(r) => { setNearbyRadius(r); setPage(1); }} />
-          <div className="relative">
+      {/* ── Results card: header, filter toolbar, results ── */}
+      <section aria-label="Offers" className="sm:rounded-xl sm:border sm:border-[var(--border)] sm:bg-[var(--surface)] -mx-4 sm:mx-0">
+        {/* Header */}
+        <div className="flex items-center gap-2 px-4 pt-3 sm:pt-4 pb-2 border-t sm:border-t-0 border-[var(--border)]">
+          {activeCategory && (
             <button
-              onClick={() => setSortOpen(!sortOpen)}
-              className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 rounded-full hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors"
+              type="button"
+              onClick={() => { setActiveCategory(null); setPage(1); }}
+              className="console-icon-btn !w-8 !h-8 -ml-1"
+              aria-label="Back to all categories"
             >
-              <SlidersHorizontal size={12} />
-              <span className="hidden sm:inline">{currentSort.label}</span>
-              <ChevronDown size={11} />
+              <ChevronLeft size={18} />
             </button>
-            <AnimatePresence>
-              {sortOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                  className="absolute right-0 top-full mt-1.5 w-44 card z-30 py-1.5 overflow-hidden"
-                  style={{ boxShadow: 'var(--shadow-lg)' }}
-                >
-                  {SORT_OPTIONS.map(opt => (
-                    <button key={opt.key}
-                      onClick={() => { setSortKey(opt.key); setSortOpen(false); setPage(1); }}
-                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                        sortKey === opt.key
-                          ? 'text-[var(--primary)] font-semibold bg-[var(--primary-light)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]'
-                      }`}>{opt.label}</button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          )}
+          <div className="flex-1 min-w-0 flex items-baseline gap-2">
+            <h2 className="gsection-title truncate">{resultTitle}</h2>
+            <span className="text-sm text-[var(--text-secondary)] flex-shrink-0">
+              {totalOffers.toLocaleString()} {totalOffers === 1 ? 'offer' : 'offers'}
+            </span>
+          </div>
+          {search && (
+            <button type="button" onClick={clearSearch} className="gchip gchip-sm">
+              <X size={14} /> Clear search
+            </button>
+          )}
+
+          {/* View: M3 outlined segmented button */}
+          <div role="group" aria-label="View" className="flex-shrink-0 inline-flex h-8 rounded-full border border-[var(--outline)] overflow-hidden divide-x divide-[var(--outline)]">
+            {([
+              { key: 'grid', icon: LayoutGrid, label: 'Card view' },
+              { key: 'list', icon: List, label: 'List view' },
+            ] as const).map(({ key, icon: Icon, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setViewMode(key)}
+                aria-pressed={viewMode === key}
+                title={label}
+                aria-label={label}
+                className={`w-10 flex items-center justify-center transition-colors ${
+                  viewMode === key
+                    ? 'bg-[var(--console-nav-active-bg)] text-[var(--console-nav-active-fg)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--state-hover)]'
+                }`}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => navigate('/map')}
+              title="Map view"
+              aria-label="Map view"
+              className="w-10 flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--state-hover)] transition-colors"
+            >
+              <MapIcon size={16} />
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* ── Result header ── */}
-      <div className="flex items-center gap-2 mb-4 px-0.5">
-        {activeCategory && (
-          <button
-            onClick={() => { setActiveCategory(null); setPage(1); }}
-            className="w-7 h-7 rounded-full flex items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-2)] transition-all flex-shrink-0"
-          >
-            <ChevronLeft size={14} />
-          </button>
-        )}
-        <div className="flex-1 min-w-0">
-          <span className="font-heading font-bold text-[var(--text)] text-sm truncate capitalize">
-            {search
-              ? `Results for "${search}"`
-              : activeCatObj?.name ?? FILTER_TABS.find(f => f.key === activeFilter)?.label}
-          </span>
-          <span className="text-xs text-[var(--text-muted)] ml-2">{totalOffers} offers</span>
-        </div>
-        {search && (
-          <button
-            onClick={() => { setSearch(''); navigate('/feed', { replace: true }); }}
-            className="flex-shrink-0 flex items-center gap-1 text-xs font-semibold text-[var(--danger)] bg-[var(--danger-light)] border border-[rgba(239,68,68,0.2)] px-2.5 py-1 rounded-full"
-          >
-            <X size={10} /> Clear
-          </button>
-        )}
-
-        {/* View toggle */}
-        <div className="flex-shrink-0 flex items-center border border-[var(--border)] rounded-lg overflow-hidden">
-          <button
-            onClick={() => setViewMode('grid')}
-            className={`p-1.5 transition-colors ${viewMode === 'grid' ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}
-            title="Card view"
-          >
-            <LayoutGrid size={14} />
-          </button>
-          <button
-            onClick={() => setViewMode('list')}
-            className={`p-1.5 transition-colors ${viewMode === 'list' ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}
-            title="List view"
-          >
-            <List size={14} />
-          </button>
-          <button
-            onClick={() => navigate('/map')}
-            className="p-1.5 transition-colors text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]"
-            title="Map view"
-          >
-            <MapIcon size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Loading skeletons ── */}
-      {loading && (
-        <div className="flex flex-col gap-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="card p-3 sm:p-4 flex items-center gap-3 sm:gap-4 animate-pulse">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[var(--surface-2)] flex-shrink-0" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 bg-[var(--surface-2)] rounded w-1/3" />
-                <div className="h-4 bg-[var(--surface-2)] rounded w-3/4" />
-                <div className="h-3 bg-[var(--surface-2)] rounded w-1/2" />
-              </div>
-              <div className="flex-shrink-0 space-y-2 text-right">
-                <div className="h-8 w-14 bg-[var(--surface-2)] rounded" />
-                <div className="h-3 w-16 bg-[var(--surface-2)] rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── Empty state ── */}
-      {!loading && pagedOffers.length === 0 && (
-        <EmptyState
-          icon="🎁"
-          title="No offers found"
-          description={search ? `No results for "${search}".` : 'No offers match your current filters.'}
-          action={
-            (activeCategory || search) ? (
-              <button className="btn btn-secondary text-sm"
-                onClick={() => { setActiveCategory(null); setSearch(''); navigate('/feed', { replace: true }); }}>
-                Clear filters
-              </button>
-            ) : undefined
-          }
-        />
-      )}
-
-      {/* ── Card grid ── */}
-      {!loading && pagedOffers.length > 0 && viewMode === 'grid' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-          {pagedOffers.map((offer: Offer, i: number) => (
-            <OfferCard key={offer.id} offer={offer} index={i} />
-          ))}
-        </div>
-      )}
-
-      {/* ── Horizontal list ── */}
-      {!loading && pagedOffers.length > 0 && viewMode === 'list' && (
-        <div className="flex flex-col gap-3">
-          {pagedOffers.map((offer: Offer, i: number) => {
-            const discount = Math.round(offer.discountPercent ?? 0);
-            const expiry   = timeLeft(offer.validUntil);
-            const isFlash  = discount >= 40;
+        {/* Filter toolbar */}
+        <div className="flex items-center gap-2 px-4 pb-3 border-b border-[var(--border)] overflow-x-auto scrollbar-hide">
+          {FILTER_TABS.map(({ key, label, icon: Icon }) => {
+            const on = activeFilter === key;
             return (
-              <motion.div key={offer.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 28, delay: Math.min(i * 0.03, 0.25) }}
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => { setActiveFilter(key); setPage(1); }}
+                className={`gchip ${on ? 'selected' : ''}`}
               >
-                <Link to={`/offer/${offer.id}`}
-                  className="card card-hover flex items-stretch gap-0 overflow-hidden group">
-
-                  {/* ── Discount strip (left edge) ── */}
-                  <div className="w-1.5 flex-shrink-0 gradient-bg" />
-
-                  {/* ── Thumbnail ── */}
-                  <div className="w-16 h-16 sm:w-24 sm:h-24 flex-shrink-0 overflow-hidden bg-[var(--surface-2)] m-3 sm:m-4 rounded-xl self-center">
-                    {(offer.imageUrl || offer.bannerUrl) ? (
-                      <img
-                        src={offer.imageUrl || offer.bannerUrl}
-                        alt={offer.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                      />
-                    ) : (
-                      <div className={`w-full h-full bg-gradient-to-br ${gradientFor(i)} flex items-center justify-center`}>
-                        <Tag size={22} className="text-white/80" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* ── Info ── */}
-                  <div className="flex-1 min-w-0 py-3 sm:py-4 pr-1">
-                    {/* Badges row */}
-                    <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-                      {offer.category && (
-                        <span className="badge badge-secondary text-[10px] capitalize">{offer.category}</span>
-                      )}
-                      {isFlash && (
-                        <span className="badge badge-warning text-[10px] flex items-center gap-0.5">
-                          <Flame size={9} /> Hot
-                        </span>
-                      )}
-                      {offer.isFeatured && (
-                        <span className="badge badge-accent text-[10px]">Featured</span>
-                      )}
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="font-heading font-semibold text-sm sm:text-base text-[var(--text)] line-clamp-1 leading-snug">
-                      {offer.title}
-                    </h3>
-
-                    {/* Business + location */}
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-1 line-clamp-1">
-                      {offer.vendorCity && <><MapPin size={10} className="flex-shrink-0" /> {offer.vendorCity} · </>}
-                      {offer.businessName}
-                    </p>
-
-                    {/* Description (desktop) */}
-                    {offer.description && (
-                      <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-1 hidden sm:block leading-relaxed">
-                        {offer.description}
-                      </p>
-                    )}
-
-                    {/* Stats row (desktop) */}
-                    <div className="hidden sm:flex items-center gap-3 mt-1.5">
-                      {(offer.views ?? 0) > 0 && (
-                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                          <Eye size={11} /> {offer.views?.toLocaleString()}
-                        </span>
-                      )}
-                      {(offer.saves ?? 0) > 0 && (
-                        <span className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                          <Bookmark size={11} /> {offer.saves}
-                        </span>
-                      )}
-                      {expiry && (
-                        <span className={`flex items-center gap-1 text-[11px] font-medium ${
-                          expiry === 'Expired' ? 'text-[var(--danger)]' : 'text-amber-500'
-                        }`}>
-                          <Clock size={11} /> {expiry}
-                        </span>
-                      )}
-                      {offer.couponCode && (
-                        <span className="text-[11px] font-mono font-bold text-[var(--primary)] bg-[var(--primary-light)] px-1.5 py-0.5 rounded border border-[var(--primary-border)]">
-                          {offer.couponCode}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ── Price + CTA ── */}
-                  <div className="flex flex-col items-end justify-center gap-1.5 px-3 sm:px-4 py-3 sm:py-4 flex-shrink-0 min-w-[80px] sm:min-w-[110px]">
-                    {/* Discount % */}
-                    <div className="text-xl sm:text-3xl font-extrabold font-heading text-[var(--primary)] leading-none">
-                      {discount}%
-                    </div>
-                    <div className="text-[10px] sm:text-xs text-[var(--text-muted)] text-right leading-tight">
-                      {(offer.originalPrice ?? 0) > 0 && (
-                        <span className="line-through block">₹{(offer.originalPrice ?? 0).toLocaleString()}</span>
-                      )}
-                      {(offer.offerPrice ?? 0) > 0 && (
-                        <span className="font-bold text-[var(--text)] text-xs sm:text-sm">₹{(offer.offerPrice ?? 0).toLocaleString()}</span>
-                      )}
-                    </div>
-                    <span className="hidden sm:inline-flex btn btn-primary btn-sm text-xs mt-1 group-hover:shadow-[var(--shadow-primary)] transition-shadow">
-                      Get Deal
-                    </span>
-                  </div>
-
-                </Link>
-              </motion.div>
+                {on ? <Check size={16} /> : <Icon size={16} />} {label}
+              </button>
             );
           })}
-        </div>
-      )}
-
-      {/* ── Pagination ── */}
-      {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
-          <button onClick={() => goToPage(page - 1)} disabled={page === 1}
-            className="flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--border)] text-sm font-medium disabled:opacity-40 hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors">
-            <ChevronLeft size={15} /> Prev
+          <button
+            type="button"
+            aria-pressed={openNow}
+            onClick={() => { setOpenNow(!openNow); setPage(1); }}
+            className={`gchip ${openNow ? 'selected' : ''}`}
+          >
+            {openNow ? <Check size={16} /> : <Clock size={16} />} Open now
           </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1)
-            .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 2)
-            .reduce<(number | '...')[]>((acc, p, i, arr) => {
-              if (i > 0 && (p as number) - (arr[i - 1] as number) > 1) acc.push('...');
-              acc.push(p);
-              return acc;
-            }, [])
-            .map((p, i) =>
+          <NearbyDropdown radius={nearbyRadius} onChange={(r) => { setNearbyRadius(r); setPage(1); }} />
+
+          <div className="relative ml-auto flex-shrink-0" ref={sortRef}>
+            <button
+              type="button"
+              onClick={() => setSortOpen(!sortOpen)}
+              aria-haspopup="menu"
+              aria-expanded={sortOpen}
+              className={`gchip ${sortKey !== 'default' ? 'selected' : ''}`}
+            >
+              <ArrowUpDown size={16} />
+              <span>{currentSort.label}</span>
+              <ChevronDown size={16} className={`transition-transform ${sortOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        </div>
+        {/* Sort menu lives outside the scrolling toolbar so it isn't clipped */}
+        {sortOpen && (
+          <div className="relative">
+            <div ref={sortMenuRef} className="console-menu absolute right-4 top-1 w-56" role="menu">
+              <div className="console-menu-label">Sort by</div>
+              {SORT_OPTIONS.map(opt => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={sortKey === opt.key}
+                  onClick={() => { setSortKey(opt.key); setSortOpen(false); setPage(1); }}
+                  className="console-menu-item"
+                >
+                  <span className="flex-1">{opt.label}</span>
+                  {sortKey === opt.key && <Check size={16} className="!text-[var(--primary)]" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className={viewMode === 'list' ? '' : 'p-4'}>
+          {/* ── Loading skeletons ── */}
+          {loading && viewMode === 'grid' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4" aria-busy="true" aria-label="Loading offers">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-[var(--border)] overflow-hidden">
+                  <div className="skeleton !rounded-none aspect-[4/3]" />
+                  <div className="p-3 space-y-2">
+                    <div className="skeleton h-3 w-1/3" />
+                    <div className="skeleton h-4 w-4/5" />
+                    <div className="skeleton h-3 w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {loading && viewMode === 'list' && (
+            <div className="divide-y divide-[var(--border)]" aria-busy="true" aria-label="Loading offers">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="px-4 py-3 flex items-center gap-4">
+                  <div className="skeleton w-16 h-16 sm:w-20 sm:h-20 !rounded-lg flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="skeleton h-3 w-1/4" />
+                    <div className="skeleton h-4 w-3/4" />
+                    <div className="skeleton h-3 w-1/2" />
+                  </div>
+                  <div className="skeleton h-6 w-14 flex-shrink-0" />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── Empty state ── */}
+          {!loading && pagedOffers.length === 0 && (
+            <EmptyState
+              icon={<SearchX size={28} className="text-[var(--text-secondary)]" />}
+              title="No offers found"
+              description={search ? `No results for “${search}”.` : 'No offers match your current filters.'}
+              action={
+                (activeCategory || search) ? (
+                  <button type="button" className="btn btn-secondary btn-sm"
+                    onClick={() => { setActiveCategory(null); clearSearch(); }}>
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
+
+          {/* ── Card grid ── */}
+          {!loading && pagedOffers.length > 0 && viewMode === 'grid' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+              {pagedOffers.map((offer: Offer, i: number) => (
+                <OfferCard key={offer.id} offer={offer} index={i} />
+              ))}
+            </div>
+          )}
+
+          {/* ── List (Google list rows) ── */}
+          {!loading && pagedOffers.length > 0 && viewMode === 'list' && (
+            <ul className="divide-y divide-[var(--border)]">
+              {pagedOffers.map((offer: Offer) => {
+                const discount = Math.round(offer.discountPercent ?? 0);
+                const expiry   = timeLeft(offer.validUntil);
+                const isFlash  = discount >= 40;
+                return (
+                  <li key={offer.id}>
+                    <Link to={`/offer/${offer.id}`}
+                      className="flex items-center gap-3 sm:gap-4 px-4 py-3 hover:bg-[var(--state-hover)] transition-colors">
+
+                      {/* Thumbnail */}
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 overflow-hidden bg-[var(--surface-2)] rounded-lg">
+                        {(offer.imageUrl || offer.bannerUrl) ? (
+                          <img
+                            src={offer.imageUrl || offer.bannerUrl}
+                            alt=""
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                            onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
+                            <Tag size={22} />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                          {offer.category && (
+                            <span className="badge badge-neutral text-[11px] capitalize">{offer.category}</span>
+                          )}
+                          {isFlash && (
+                            <span className="badge badge-warning text-[11px]"><Flame size={11} /> Hot</span>
+                          )}
+                          {offer.isFeatured && (
+                            <span className="badge badge-accent text-[11px]">Featured</span>
+                          )}
+                        </div>
+                        <h3 className="text-sm sm:text-base font-medium text-[var(--text)] line-clamp-1">
+                          {offer.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5 flex items-center gap-1 min-w-0">
+                          {offer.vendorCity && <><MapPin size={12} className="flex-shrink-0" /> <span className="truncate">{offer.vendorCity} · {offer.businessName}</span></>}
+                          {!offer.vendorCity && <span className="truncate">{offer.businessName}</span>}
+                        </p>
+                        <div className="hidden sm:flex items-center gap-4 mt-1 text-xs text-[var(--text-secondary)]">
+                          {(offer.views ?? 0) > 0 && (
+                            <span className="flex items-center gap-1"><Eye size={13} /> {offer.views?.toLocaleString()}</span>
+                          )}
+                          {(offer.saves ?? 0) > 0 && (
+                            <span className="flex items-center gap-1"><Bookmark size={13} /> {offer.saves}</span>
+                          )}
+                          {expiry && (
+                            <span className={`flex items-center gap-1 ${expiry === 'Expired' ? 'text-[var(--danger)]' : 'text-[var(--warning)]'}`}>
+                              <Clock size={13} /> {expiry}
+                            </span>
+                          )}
+                          {offer.couponCode && (
+                            <span className="font-mono text-[11px] font-medium text-[var(--text)] bg-[var(--surface-2)] px-1.5 py-0.5 rounded">
+                              {offer.couponCode}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Price */}
+                      <div className="flex flex-col items-end gap-1 flex-shrink-0 text-right">
+                        {discount > 0 && (
+                          <span className="badge badge-primary text-xs sm:text-sm">{discount}% off</span>
+                        )}
+                        {(offer.offerPrice ?? 0) > 0 && (
+                          <span className="text-sm sm:text-base font-medium text-[var(--text)]">₹{(offer.offerPrice ?? 0).toLocaleString()}</span>
+                        )}
+                        {(offer.originalPrice ?? 0) > 0 && (
+                          <span className="text-xs text-[var(--text-muted)] line-through">₹{(offer.originalPrice ?? 0).toLocaleString()}</span>
+                        )}
+                      </div>
+                      <ChevronRight size={18} className="hidden sm:block flex-shrink-0 text-[var(--text-muted)]" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* ── Pagination ── */}
+        {totalPages > 1 && (
+          <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-1 px-4 py-4 border-t border-[var(--border)]">
+            <button type="button" onClick={() => goToPage(page - 1)} disabled={page === 1}
+              className="btn btn-ghost btn-sm text-[var(--primary)] disabled:text-[var(--text-disabled)]">
+              <ChevronLeft size={16} /> Previous
+            </button>
+            {pageItems.map((p, i) =>
               p === '...' ? (
-                <span key={`ellipsis-${i}`} className="px-2 text-[var(--text-muted)]">…</span>
+                <span key={`ellipsis-${i}`} className="w-9 text-center text-[var(--text-secondary)]">…</span>
               ) : (
-                <button key={p} onClick={() => goToPage(p as number)}
-                  className={`w-9 h-9 rounded-xl text-sm font-semibold border transition-colors ${
+                <button key={p} type="button" onClick={() => goToPage(p as number)}
+                  aria-current={p === page ? 'page' : undefined}
+                  className={`w-9 h-9 rounded-full text-sm transition-colors ${
                     p === page
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+                      ? 'bg-[var(--console-nav-active-bg)] text-[var(--console-nav-active-fg)] font-medium'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--state-hover)]'
                   }`}>{p}</button>
               )
             )}
-          <button onClick={() => goToPage(page + 1)} disabled={page === totalPages}
-            className="flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--border)] text-sm font-medium disabled:opacity-40 hover:border-[var(--primary)] hover:text-[var(--primary)] transition-colors">
-            Next <ChevronRight size={15} />
-          </button>
-        </div>
-      )}
+            <button type="button" onClick={() => goToPage(page + 1)} disabled={page === totalPages}
+              className="btn btn-ghost btn-sm text-[var(--primary)] disabled:text-[var(--text-disabled)]">
+              Next <ChevronRight size={16} />
+            </button>
+          </nav>
+        )}
+      </section>
 
+      </div>
     </PullToRefresh>
   );
 }

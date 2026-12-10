@@ -157,13 +157,17 @@ export default function VendorRequests() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  {/* Payment status */}
-                  <div className="flex items-center gap-1 text-xs">
-                    <CreditCard size={12} className={app.payment_status === 'paid' ? 'text-emerald-600' : 'text-[var(--text-muted)]'} />
-                    <span className={app.payment_status === 'paid' ? 'text-emerald-600 font-medium' : 'text-[var(--text-muted)]'}>
-                      {app.plan_name ?? 'Free'} {app.payment_status === 'paid' ? '✓ Paid' : app.plan_price > 0 ? '⚠ Unpaid' : ''}
-                    </span>
-                  </div>
+                  {/* Payment status — only shown for applications submitted back
+                      when plan selection existed at signup; new applications
+                      never carry a plan_id, so there's nothing to show here. */}
+                  {app.plan_name && (
+                    <div className="flex items-center gap-1 text-xs">
+                      <CreditCard size={12} className={app.payment_status === 'paid' ? 'text-emerald-600' : 'text-[var(--text-muted)]'} />
+                      <span className={app.payment_status === 'paid' ? 'text-emerald-600 font-medium' : 'text-[var(--text-muted)]'}>
+                        {app.plan_name} {app.payment_status === 'paid' ? '✓ Paid' : app.plan_price > 0 ? '⚠ Unpaid' : ''}
+                      </span>
+                    </div>
+                  )}
                   <button
                     onClick={() => setExpanded(expanded === app.id ? null : app.id)}
                     className="btn btn-ghost btn-icon-sm"

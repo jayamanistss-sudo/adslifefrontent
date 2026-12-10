@@ -83,19 +83,19 @@ export default function OffersMap() {
           const multi = group.length > 1;
           const icon = L.divIcon({
             className: '',
-            html: `<div style="background:#FF6200;color:#fff;font-weight:800;font-size:11px;
+            html: `<div style="background:var(--primary);color:#fff;font-weight:800;font-size:11px;
                      padding:3px 7px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.3);
                      white-space:nowrap;font-family:inherit">${topPct}%${multi ? ` · ${group.length}` : ''}</div>`,
             iconAnchor: [16, 12],
           });
           const list = group
             .map((g) => `<a href="/offer/${g.id}" style="display:block;color:#0f172a;text-decoration:none;padding:4px 0;border-top:1px solid #eee">
-                 <strong>${escapeHtml(g.title)}</strong> · <span style="color:#FF6200">${Math.round(g.discount_percent || 0)}% OFF</span></a>`)
+                 <strong>${escapeHtml(g.title)}</strong> · <span style="color:var(--primary)">${Math.round(g.discount_percent || 0)}% OFF</span></a>`)
             .join('');
           L.marker([olat, olng], { icon })
             .addTo(map)
             .bindPopup(
-              `<div style="max-width:220px"><span style="color:#FF6200;font-weight:700">${escapeHtml(group[0].business_name ?? 'Shop')}</span>
+              `<div style="max-width:220px"><span style="color:var(--primary);font-weight:700">${escapeHtml(group[0].business_name ?? 'Shop')}</span>
                <div style="font-size:11px;color:#64748b;margin-bottom:2px">${group.length} offer${group.length !== 1 ? 's' : ''}</div>${list}</div>`,
             );
         }

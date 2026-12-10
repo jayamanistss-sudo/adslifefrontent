@@ -1,19 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import {
   LogOut, Store, ChevronRight, X, CheckCircle,
   MapPin, Search, LocateFixed, Upload, ImagePlus,
-  ChevronLeft, Building2, FileText, Camera, Layers, Check,
+  ChevronLeft, Building2, FileText, Camera, Check,
   Bookmark, Bell, BellOff, ExternalLink, Tag, Copy, Gift, MessageCircle, Info, Coins, Pencil, ChevronDown
 } from 'lucide-react';
 import CategoryIcon from '../components/CategoryIcon';
 import { EmptyState } from '../components/ui/EmptyState';
-import { openCashfreeForOrder } from '../utils/cashfree';
+import { Modal } from '../components/ui/Modal';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useUserStore } from '../store/useUserStore';
 import { api, endpoints } from '../utils/api';
-import { formatPlanPrice } from '../utils/formatPlan';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Variants } from 'framer-motion';
@@ -46,21 +44,7 @@ const STEPS = [
   { label: 'Business Info', icon: Building2 },
   { label: 'Location',      icon: MapPin     },
   { label: 'Details',       icon: FileText   },
-  { label: 'Select Plan',   icon: Layers     },
 ];
-
-interface Plan {
-  id: number; name: string; slug: string; price: number;
-  duration_days: number; max_offers: number; features: string[];
-}
-
-const PLAN_COLORS: Record<string, string> = {
-  free: 'border-[var(--border)]', starter: 'border-blue-400',
-  growth: 'border-[var(--primary)]', professional: 'border-violet-500',
-};
-const PLAN_BADGES: Record<string, string> = {
-  growth: 'Popular', professional: 'Best Value',
-};
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -80,57 +64,6 @@ const itemVariants: Variants = {
     transition: { type: 'spring', stiffness: 280, damping: 22 } 
   }
 };
-
-function Step4({ selectedPlanId, onSelect, plans, loadingPlans }: {
-  readonly selectedPlanId: number | null;
-  readonly onSelect: (plan: Plan) => void;
-  readonly plans: Plan[];
-  readonly loadingPlans: boolean;
-}) {
-  if (loadingPlans) return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {[1,2,3,4].map((i) => <div key={i} className="skeleton h-40 rounded-3xl" />)}
-    </div>
-  );
-  return (
-    <div className="space-y-4">
-      <p className="text-xs text-[var(--text-secondary)] font-medium">Choose an advertising plan to start listing your exclusive deals.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {plans.map((plan) => (
-          <button
-            key={plan.id}
-            type="button"
-            onClick={() => onSelect(plan)}
-            className={`relative text-left p-5 rounded-3xl border-2 transition-all duration-300 ${PLAN_COLORS[plan.slug] ?? 'border-[var(--border)]'} ${
-              selectedPlanId === plan.id
-                ? 'ring-2 ring-[var(--primary)] bg-[var(--primary-light)] border-[var(--primary)]'
-                : 'bg-[var(--surface)] hover:bg-[var(--surface-2)] border-[var(--border)] hover:border-[var(--primary-border)]'
-            }`}
-          >
-            {PLAN_BADGES[plan.slug] && (
-              <span className="absolute -top-2.5 left-4 badge badge-primary text-[9px] uppercase tracking-wider font-extrabold px-2.5 py-1 shadow-sm">{PLAN_BADGES[plan.slug]}</span>
-            )}
-            <div className="flex items-start justify-between mb-2">
-              <span className="font-heading font-bold text-[var(--text)] text-sm">{plan.name}</span>
-              {selectedPlanId === plan.id && <Check size={16} className="text-[var(--primary)] flex-shrink-0" />}
-            </div>
-            <div className="font-heading font-extrabold text-2xl text-[var(--text)] mb-3">
-              {formatPlanPrice(plan.price, '/mo')}
-            </div>
-            <ul className="space-y-1.5">
-              {(plan.features ?? []).slice(0, 3).map((f) => (
-                <li key={f} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                  <Check size={11} className="text-emerald-500 flex-shrink-0" />
-                  <span className="truncate">{f}</span>
-                </li>
-              ))}
-            </ul>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 interface VendorForm {
   business_name: string;
@@ -542,8 +475,17 @@ function Step3({ form, update }: {
         <p className="text-[10px] text-[var(--text-muted)] mt-1.5">Have a code from a friend? Enter it to give you both a coin reward</p>
       </div>
 
-      {/* Trust notice */}
+      {/* Trial note */}
       <div className="bg-[var(--primary-light)] border border-[var(--primary)]/20 rounded-2xl p-4 flex gap-3 text-xs text-[var(--text-secondary)]">
+        <Gift size={15} className="text-[var(--primary)] flex-shrink-0 mt-0.5" />
+        <span>
+          Your account starts with a free 14-day Pro trial — unlimited offers, full analytics, and more.
+          No payment needed to get started.
+        </span>
+      </div>
+
+      {/* Trust notice */}
+      <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl p-4 flex gap-3 text-xs text-[var(--text-secondary)]">
         <CheckCircle size={15} className="text-[var(--primary)] flex-shrink-0 mt-0.5" />
         <span>
           Your application is reviewed by our admin team. You'll receive a notification once approved.
@@ -561,9 +503,6 @@ function BecomeVendorModal({ onClose, onSuccess }: {
 }) {
   const [step, setStep]               = useState(0);
   const [loading, setLoading]         = useState(false);
-  const [plans, setPlans]             = useState<Plan[]>([]);
-  const [loadingPlans, setLoadingPlans] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [categories, setCategories]   = useState<VendorCategory[]>([]);
   const [form, setForm]               = useState<VendorForm>({
     business_name: '', category: '', description: '',
@@ -573,13 +512,6 @@ function BecomeVendorModal({ onClose, onSuccess }: {
   });
 
   useEffect(() => {
-    setLoadingPlans(true);
-    api.get(endpoints.plansList).then((r) => {
-      if (r.data.success) {
-        setPlans((r.data.data as Plan[]).map((p) => ({ ...p, price: parseFloat(String(p.price)) })));
-      }
-    }).finally(() => setLoadingPlans(false));
-
     api.get(endpoints.categoriesList(true)).then((r) => {
       if (r.data.success) {
         const cats: VendorCategory[] = r.data.data ?? [];
@@ -598,13 +530,10 @@ function BecomeVendorModal({ onClose, onSuccess }: {
   const canNext = () => {
     if (step === 0) return form.business_name.trim().length > 0 && form.category.length > 0;
     if (step === 1) return form.lat !== null && form.lng !== null;
-    if (step === 2) {
-      if (!PHONE_PATTERN.test(form.phone)) return false;
-      if (form.gst_number && !GST_PATTERN.test(form.gst_number)) return false;
-      if (form.website && !URL_PATTERN.test(form.website)) return false;
-      return true;
-    }
-    return selectedPlan !== null;
+    if (!PHONE_PATTERN.test(form.phone)) return false;
+    if (form.gst_number && !GST_PATTERN.test(form.gst_number)) return false;
+    if (form.website && !URL_PATTERN.test(form.website)) return false;
+    return true;
   };
 
   const stepValidationMessage = () => {
@@ -621,51 +550,21 @@ function BecomeVendorModal({ onClose, onSuccess }: {
       if (form.gst_number && !GST_PATTERN.test(form.gst_number)) return 'Fix the GST number to continue';
       if (form.website && !URL_PATTERN.test(form.website)) return 'Fix the website URL to continue';
     }
-    if (step === 3 && !selectedPlan) {
-      return 'Select a plan to continue';
-    }
     return null;
   };
 
-  const submitApplication = async (paymentOrderId?: string) => {
-    const res = await api.post(endpoints.vendorApplySubmit, {
-      ...form,
-      referral_code: form.referral_code.trim() || undefined,
-      plan_id: selectedPlan!.id,
-      ...(paymentOrderId ? { order_id: paymentOrderId } : {}),
-    });
-    if (res.data.success) {
-      toast.success('Application submitted! Our team will review it shortly.');
-      onSuccess();
-    }
-  };
-
   const handleSubmit = async () => {
-    if (!canNext() || !selectedPlan) return;
+    if (!canNext()) return;
     setLoading(true);
     try {
-      if (selectedPlan.price === 0) {
-        await submitApplication();
-        return;
+      const res = await api.post(endpoints.vendorApplySubmit, {
+        ...form,
+        referral_code: form.referral_code.trim() || undefined,
+      });
+      if (res.data.success) {
+        toast.success('Application submitted! Our team will review it shortly.');
+        onSuccess();
       }
-      const orderRes = await api.post(endpoints.paymentCreateOrder, { plan_id: selectedPlan.id });
-      if (!orderRes.data.success) { toast.error('Could not initiate payment'); return; }
-
-      // Free plan (no order) → submit the application directly.
-      if (orderRes.data.data.free || !orderRes.data.data.order_id) {
-        await submitApplication();
-        return;
-      }
-
-      await openCashfreeForOrder(
-        orderRes.data.data,
-        { description: 'Vendor plan', prefill: orderRes.data.data.prefill },
-        async (orderId) => {
-          const v = await api.post('/payment/confirm', { order_id: orderId });
-          if (!v.data.success || v.data.data.status !== 'paid') throw new Error('Payment not completed');
-        },
-      );
-      await submitApplication(orderRes.data.data.order_id);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error
         ?? (err as Error)?.message
@@ -676,10 +575,12 @@ function BecomeVendorModal({ onClose, onSuccess }: {
     }
   };
 
-  return createPortal(
-    <div className="modal-overlay">
-      <div className="modal-content max-w-lg max-h-[92vh] rounded-3xl shadow-2xl">
-
+  // raw — this wizard's step-indicator bar and validation hint sit between
+  // header/body/footer in a way the shared component's 3-slot API doesn't
+  // model, so its exact layout is kept verbatim as children; only the
+  // portal/Esc/click-outside/focus-trap plumbing moves onto Modal.
+  return (
+    <Modal raw onClose={onClose} maxWidth="max-w-lg" contentClassName="max-h-[92vh] rounded-3xl shadow-2xl">
         {/* Header */}
         <div className="modal-header px-6 py-4.5">
           <div className="flex items-center gap-3.5">
@@ -725,14 +626,6 @@ function BecomeVendorModal({ onClose, onSuccess }: {
           {step === 0 && <Step1 form={form} update={update} categories={categories} />}
           {step === 1 && <Step2 form={form} update={update} updateLatLng={updateLatLng} />}
           {step === 2 && <Step3 form={form} update={update} />}
-          {step === 3 && (
-            <Step4
-              selectedPlanId={selectedPlan?.id ?? null}
-              onSelect={setSelectedPlan}
-              plans={plans}
-              loadingPlans={loadingPlans}
-            />
-          )}
         </div>
 
         {/* Real-time validation hint */}
@@ -769,13 +662,11 @@ function BecomeVendorModal({ onClose, onSuccess }: {
               disabled={loading || !canNext()}
               className="btn btn-primary flex-1 py-2.5 cursor-pointer"
             >
-              {loading ? 'Submitting...' : selectedPlan && selectedPlan.price > 0 ? 'Pay & Submit' : 'Submit Application'}
+              {loading ? 'Submitting...' : 'Submit Application'}
             </button>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -880,7 +771,7 @@ export default function Profile() {
       initial="hidden" 
       animate="show" 
       variants={containerVariants}
-      className="max-w-4xl mx-auto pb-20 sm:pb-6 px-4"
+      className="max-w-4xl mx-auto pb-6"
     >
       {/* Become a Vendor CTA / Application Status */}
       {user.role === 'user' && !vendorApp && (

@@ -14,6 +14,8 @@ import 'leaflet/dist/leaflet.css';
 import { api, endpoints } from '../utils/api';
 import { useUserStore } from '../store/useUserStore';
 import { useSavedStore } from '../store/useSavedStore';
+import { useSeoMeta } from '../hooks/useSeoMeta';
+import { hasSpaSessionStarted } from '../utils/spaSession';
 import type { Offer, OfferReview } from '../types';
 import toast from 'react-hot-toast';
 
@@ -108,6 +110,34 @@ export default function OfferDetail() {
   const videoRef     = useRef<HTMLVideoElement>(null);
   const viewRecorded = useRef<number | null>(null);
 
+  // A shared offer link lands here as a plain https:// page load — on
+  // Android, hand off to the app via the intent:// scheme (same mechanism
+  // as VendorProfile.tsx's shop-QR handoff), so a share sent from the app
+  // actually reopens the app instead of always landing in the browser.
+  // Gated on hasSpaSessionStarted() for the same reason as VendorProfile:
+  // this is a client-routed SPA, so document.referrer never updates on
+  // pushState navigation — without this gate, a user already browsing the
+  // web app who clicks through to an offer would get bounced to the app
+  // mid-session, identical to a fresh external link tap.
+  useEffect(() => {
+    if (!id) return;
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const cameFromExternal = !hasSpaSessionStarted();
+    if (isAndroid && cameFromExternal) {
+      // Carried through the Play Store install referrer for a user who
+      // doesn't have the app yet — captured by install_referrer_service.dart
+      // on first open post-install, so "scan/share → install → open" lands
+      // straight on this offer instead of dead-ending on the app's default
+      // screen (see that file for the read side of this same encoding).
+      const referrer = encodeURIComponent(`deeplink=offer_${id}`);
+      const fallback = encodeURIComponent(
+        `https://play.google.com/store/apps/details?id=com.adslife.adslife_mobile&referrer=${referrer}`,
+      );
+      window.location.href =
+        `intent://offer/${id}#Intent;scheme=adslife;package=com.adslife.adslife_mobile;S.browser_fallback_url=${fallback};end`;
+    }
+  }, [id]);
+
   useEffect(() => {
     if (!id) return;
     // Guard against this request settling after the user has already
@@ -140,6 +170,22 @@ export default function OfferDetail() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [id]);
+
+  useSeoMeta(offer ? {
+    // offer.title often already embeds the discount ("... – 20% Off"); avoid
+    // "20% Off — 20% Off at ..." by only appending it when it isn't already there.
+    title: `${offer.title}${/%/.test(offer.title) ? '' : ` — ${offer.discountPercent}% Off`} at ${offer.businessName ?? 'AdsLife'} | AdsLife`,
+    description: offer.description
+      ? offer.description.slice(0, 160)
+      : `Get ${/%/.test(offer.title) ? '' : `${offer.discountPercent}% off `}${offer.title} at ${offer.businessName ?? 'this vendor'}${offer.vendorCity ? ` in ${offer.vendorCity}` : ''}. Redeem this deal now on AdsLife.`,
+    canonical: `https://adslife.in/offer/${offer.id}`,
+    image: offer.imageUrl || offer.bannerUrl || offer.vendorLogo,
+    keywords: [offer.category, offer.vendorCity, offer.businessName, 'local deals', 'discount offers']
+      .filter(Boolean).join(', '),
+  } : {
+    title: 'AdsLife - Discover Local Offers & Deals | Earn Rewards',
+    description: "AdsLife is India's hyperlocal offer discovery platform. Find exclusive deals from local vendors, earn coins, climb the leaderboard, and win rewards.",
+  });
 
   useEffect(() => {
     if (!id || !offer) return;

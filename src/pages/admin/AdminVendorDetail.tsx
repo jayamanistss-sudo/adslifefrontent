@@ -97,9 +97,8 @@ export default function AdminVendorDetail() {
     <div className="pb-10 w-full">
 
       {/* ── Hero Header ───────────────────────────────────── */}
-      <div className="relative bg-gradient-to-br from-[var(--surface)] to-[var(--surface-2)] border border-[var(--border)] rounded-2xl mb-5 overflow-hidden">
+      <div className="relative card mb-5 overflow-hidden">
         {/* top accent strip */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-blue-400 to-violet-500" />
 
         <div className="p-6">
           <div className="flex items-start gap-4 mb-5">
@@ -112,7 +111,7 @@ export default function AdminVendorDetail() {
             {v.logo_url ? (
               <img src={v.logo_url} alt="" className="w-16 h-16 rounded-2xl object-cover border border-[var(--border)] flex-shrink-0" />
             ) : (
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-blue-500/20 flex items-center justify-center text-primary font-heading font-bold text-2xl flex-shrink-0">
+              <div className="w-16 h-16 tone tone-orange rounded-full font-medium text-2xl">
                 {v.business_name?.[0]?.toUpperCase()}
               </div>
             )}

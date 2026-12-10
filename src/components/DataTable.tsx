@@ -48,6 +48,14 @@ export const DataTable: React.FC<DataTableProps> = React.forwardRef<
 
   const { onCellClick, onSelection, onSort, columnDefs, enableTopScroll } = props;
 
+  // domLayout="autoHeight" means the grid grows to fit every row with no
+  // internal scrolling of its own — the viewport-relative fixed height
+  // below is for the *other* mode (an internally-scrolling grid) and was
+  // being applied here too by default, silently clipping any autoHeight
+  // table past ~10-15 rows since callers wrap this in an `overflow-hidden`
+  // card and never had reason to override containerClass.
+  const defaultContainerClass = props.domLayout === "autoHeight" ? "h-auto" : "h-[calc(100vh-250px)] min-h-[300px]";
+
   const onSelectionChanged = useCallback(() => {
     if (apiRef.current && onSelection) {
       onSelection(apiRef.current.getSelectedRows());
@@ -129,7 +137,7 @@ export const DataTable: React.FC<DataTableProps> = React.forwardRef<
     <div
       ref={rootRef}
       className={`ag-theme-quartz w-[100%] ${
-        props.containerClass || "h-[calc(100vh-250px)] min-h-[300px]"
+        props.containerClass || defaultContainerClass
       } ${enableTopScroll ? "has-top-scroll" : ""}`}
     >
       {enableTopScroll && (

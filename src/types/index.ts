@@ -143,6 +143,7 @@ export interface GroupDeal {
   progressPercent?: number;
   remaining?: number;
   participantsPreview?: { id: number; name: string; avatarUrl?: string }[];
+  bundledOffers?: { offerId: number; title: string; imageUrl?: string; businessName: string; vendorId: number }[];
 }
 
 export interface Notification {
@@ -156,10 +157,11 @@ export interface Notification {
   createdAt: string;
 }
 
-export interface HeatmapPoint {
-  lat: number;
-  lng: number;
-  weight: number;
+/** GET /analytics/heatmap — interaction counts by weekday × hour (server time, IST).
+ *  heatmap[d][h]: d = 0 (Sunday) … 6 (Saturday), h = 0 … 23. */
+export interface HeatmapData {
+  heatmap: number[][];
+  days: number;
 }
 
 export interface VendorStats {

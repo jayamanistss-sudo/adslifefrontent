@@ -5,10 +5,12 @@ Allow: /leaderboard
 Allow: /login
 Allow: /register
 Allow: /offer/
+Allow: /shop/
 
+Allow: /api/sitemap.xml
 Disallow: /admin/
 Disallow: /vendor/
 Disallow: /profile
 Disallow: /api/
 
-Sitemap: https://adslife.in/sitemap.xml
+Sitemap: https://adslife.in/api/sitemap.xml

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, ChevronLeft, ChevronRight, Volume2, VolumeX, MapPin, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Volume2, VolumeX, MapPin, ArrowUpRight } from 'lucide-react';
 import { api, endpoints } from '../utils/api';
 
 interface Slide {
@@ -75,11 +75,16 @@ export default function SpotlightHero({ onExplore }: Props) {
 
   useEffect(() => {
     if (slides.length <= 1) return;
+    // Videos advance themselves once playback actually finishes (see the
+    // <video onEnded> handler below) — a fixed timer here would cut a longer
+    // video short or leave a dead pause after a shorter one. Only images
+    // need a timer to know when their "viewing time" is up.
+    if (slides[current]?.mediaType === 'video') return;
     timerRef.current = setInterval(() => {
       setCurrent((c) => (c + 1) % slides.length);
     }, 8000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [slides.length]);
+  }, [slides, current]);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -125,161 +130,137 @@ export default function SpotlightHero({ onExplore }: Props) {
   };
 
   return (
-    <motion.div
-      className="relative overflow-hidden mb-0 sm:rounded-2xl sm:mb-8 h-[200px] sm:h-[440px] bg-dark hero-ring"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+    <section
+      aria-roledescription="carousel"
+      aria-label={activeSlide?.source === 'banner' ? 'Sponsored offers' : 'Featured offers'}
+      className="relative overflow-hidden mb-5 rounded-xl h-[200px] sm:h-[360px] bg-[#202124]"
     >
       <AnimatePresence mode="wait">
         <motion.div
           key={activeMediaUrl}
           className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.6 }}
+          transition={{ duration: 0.3 }}
         >
           {activeMediaType === 'video' ? (
             <video
               ref={videoRef}
               src={activeMediaUrl}
-              className="absolute inset-0 w-full h-full object-cover ken-burns"
-              autoPlay loop muted={muted} playsInline
+              className="absolute inset-0 w-full h-full object-cover"
+              autoPlay
+              // A single video banner loops forever (nothing to advance to);
+              // with multiple slides it plays through once and onEnded below
+              // moves to the next slide instead of restarting in place.
+              loop={slides.length <= 1}
+              muted={muted}
+              playsInline
+              onEnded={() => { if (slides.length > 1) setCurrent((c) => (c + 1) % slides.length); }}
             />
           ) : (
             <img
               src={activeMediaUrl}
               alt=""
-              className="absolute inset-0 w-full h-full object-cover ken-burns"
+              className="absolute inset-0 w-full h-full object-cover"
             />
           )}
         </motion.div>
       </AnimatePresence>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-transparent to-transparent" />
-
-      {/* Decorative sparkles */}
-      <motion.div
-        className="absolute top-6 right-16 text-white/20 hidden sm:block"
-        animate={{ rotate: [0, 15, 0], scale: [1, 1.1, 1] }}
-        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-      >
-        <Sparkles size={28} />
-      </motion.div>
-
-      {activeMediaType === 'video' && (
-        <motion.button
-          onClick={() => setMuted((m) => !m)}
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.95 }}
-          className="absolute top-4 right-4 z-20 p-2.5 rounded-full bg-black/40 text-white hover:bg-black/60 transition-colors backdrop-blur-md border border-white/10"
-        >
-          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-        </motion.button>
-      )}
+      {/* Scrim for legible text */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/5" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-transparent" />
 
       {activeSlide && (
-        <motion.div
-          initial={{ opacity: 0, x: -12 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="absolute top-4 left-4 z-20 flex items-center gap-2 gradient-bg text-white text-xs font-semibold px-3 py-1.5 rounded-full backdrop-blur-sm shadow-lg"
+        <span className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 inline-flex items-center h-6 px-2.5 rounded-md bg-white/90 text-[#1F1F1F] text-xs font-medium">
+          {activeSlide.source === 'banner' ? 'Sponsored' : 'Featured'}
+        </span>
+      )}
+
+      {activeMediaType === 'video' && (
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? 'Unmute video' : 'Mute video'}
+          className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-10 h-10 flex items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/60 transition-colors"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-white live-dot" />
-          {activeSlide.source === 'banner' ? 'Sponsored' : 'Featured Spotlight'}
-        </motion.div>
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
       )}
 
       <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-8 z-10">
         <AnimatePresence mode="wait">
           <motion.div
             key={current}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
           >
             {activeSlide?.businessName && (
-              <motion.div
-                className="flex items-center gap-2 mb-2"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.1 }}
-              >
-                <div className="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-xs font-bold overflow-hidden border border-white/15">
+              <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
+                <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-white text-[11px] font-medium overflow-hidden">
                   {activeSlide.vendorLogo
                     ? <img src={activeSlide.vendorLogo} alt="" className="w-full h-full object-cover" />
                     : activeSlide.businessName[0]}
                 </div>
-                <span className="text-white/80 text-xs font-medium">{activeSlide.businessName}</span>
+                <span className="text-white/90 text-xs sm:text-sm">{activeSlide.businessName}</span>
                 {activeSlide.city && (
-                  <span className="flex items-center gap-0.5 text-white/60 text-xs">
-                    <MapPin size={10} /> {activeSlide.city}
+                  <span className="flex items-center gap-0.5 text-white/70 text-xs sm:text-sm">
+                    <MapPin size={12} /> {activeSlide.city}
                   </span>
                 )}
-              </motion.div>
+              </div>
             )}
 
-            <h1 className="font-heading font-extrabold text-xl sm:text-4xl text-white leading-tight mb-1 sm:mb-2 drop-shadow-lg">
-              {activeSlide ? activeSlide.title : (
-                <>Discover Today's Best<br />Offers <span className="text-primary-300">Near You</span></>
-              )}
-            </h1>
+            <h2 className="text-lg sm:text-[2rem] sm:leading-10 font-normal text-white leading-tight mb-1 sm:mb-2 line-clamp-2">
+              {activeSlide ? activeSlide.title : "Discover today's best offers near you"}
+            </h2>
 
-            <p className="text-white/75 text-[11px] sm:text-base mb-3 sm:mb-5 max-w-lg line-clamp-2 sm:line-clamp-none">
-              {activeSlide?.tagline ?? 'All the deals from shops around you — in one place. Stop scrolling multiple apps!'}
+            <p className="text-white/80 text-xs sm:text-base mb-3 sm:mb-5 max-w-xl line-clamp-1 sm:line-clamp-2">
+              {activeSlide?.tagline ?? 'All the deals from shops around you — in one place.'}
             </p>
 
-            <motion.button
+            <button
+              type="button"
               onClick={handleCta}
-              whileHover={{ scale: 1.04, y: -2 }}
-              whileTap={{ scale: 0.97 }}
-              className="inline-flex items-center gap-1.5 gradient-bg btn-shine text-white font-semibold text-sm sm:text-base px-4 py-2 sm:px-6 sm:py-3 rounded-xl shadow-lg shadow-primary/30 w-fit"
+              className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-4 sm:px-6 rounded-full bg-white text-[#1F1F1F] text-sm font-medium hover:bg-[#F1F3F4] transition-colors w-fit"
             >
               {activeSlide?.source === 'banner' && activeSlide.targetUrl ? (
-                <>Visit Now <ArrowUpRight size={16} /></>
+                <>Visit now <ArrowUpRight size={16} /></>
               ) : (
-                <><Search size={16} /> Explore Offers</>
+                <><Search size={16} /> Explore offers</>
               )}
-            </motion.button>
+            </button>
           </motion.div>
         </AnimatePresence>
 
         {slides.length > 1 && (
-          <div className="flex items-center gap-2 sm:gap-3 mt-3 sm:mt-5">
-            <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={prev}
-              className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors backdrop-blur-sm">
-              <ChevronLeft size={16} />
-            </motion.button>
+          <div className="absolute right-3 bottom-3 sm:right-6 sm:bottom-6 flex items-center gap-2">
+            <button type="button" onClick={prev} aria-label="Previous slide"
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/45 hover:bg-black/60 text-white transition-colors">
+              <ChevronLeft size={18} />
+            </button>
             <div className="flex gap-1.5">
               {slides.map((s, i) => (
                 <button
                   key={s.key}
+                  type="button"
+                  aria-label={`Slide ${i + 1} of ${slides.length}`}
+                  aria-current={i === current ? 'true' : undefined}
                   onClick={() => { if (timerRef.current) clearInterval(timerRef.current); setCurrent(i); }}
-                  className="relative h-1.5 rounded-full transition-all overflow-hidden"
-                  style={{ width: i === current ? 24 : 6 }}
-                >
-                  <span className={`absolute inset-0 rounded-full ${i === current ? 'gradient-bg' : 'bg-white/40'}`} />
-                  {i === current && (
-                    <motion.span
-                      className="absolute inset-0 rounded-full bg-white/25 origin-left"
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 8, ease: 'linear' }}
-                      style={{ transformOrigin: 'left' }}
-                    />
-                  )}
-                </button>
+                  className={`h-2 rounded-full transition-all ${i === current ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/70'}`}
+                />
               ))}
             </div>
-            <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={next}
-              className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors backdrop-blur-sm">
-              <ChevronRight size={16} />
-            </motion.button>
+            <button type="button" onClick={next} aria-label="Next slide"
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/45 hover:bg-black/60 text-white transition-colors">
+              <ChevronRight size={18} />
+            </button>
           </div>
         )}
       </div>
-    </motion.div>
+    </section>
   );
 }

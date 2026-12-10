@@ -34,6 +34,7 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, { hasError:
 }
 import Layout from "./components/Layout";
 import { useUserStore } from "./store/useUserStore";
+import { usePermissionStore } from "./store/usePermissionStore";
 import { api, endpoints } from "./utils/api";
 // Pages
 import Login from "./pages/Login";
@@ -45,6 +46,7 @@ import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import DeleteAccount from "./pages/DeleteAccount";
 import Feed from "./pages/Feed";
+import GroupDeals from "./pages/GroupDeals";
 import Leaderboard from "./pages/Leaderboard";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
@@ -68,6 +70,7 @@ import BudgetSuggester from "./pages/vendor/BudgetSuggester";
 // New vendor pages
 import ManageOffers from "./pages/vendor/ManageOffers";
 import EditVendorProfile from "./pages/vendor/EditVendorProfile";
+import CreateGroupDeal from "./pages/vendor/CreateGroupDeal";
 import BannerAdRequest from "./pages/vendor/BannerAdRequest";
 import SupportTickets from "./pages/vendor/SupportTickets";
 import SelectPlan from "./pages/vendor/SelectPlan";
@@ -98,9 +101,20 @@ import AdminCategories from "./pages/admin/AdminCategories";
 import AdminSubscriptions from "./pages/admin/AdminSubscriptions";
 import AdminSiteSettings from "./pages/admin/AdminSiteSettings";
 import AdminNotificationSettings from "./pages/admin/AdminNotificationSettings";
+import EmployeeOnboarding from "./pages/admin/EmployeeOnboarding";
+import RoleManagement from "./pages/admin/RoleManagement";
+import DangerZone from "./pages/admin/DangerZone";
+import AccessDenied from "./pages/AccessDenied";
 
-function ProtectedRoute({ children, roles }: { readonly children: React.ReactNode; readonly roles?: string[] }) {
+function ProtectedRoute({
+  children, roles, requiredPermission,
+}: {
+  readonly children: React.ReactNode;
+  readonly roles?: string[];
+  readonly requiredPermission?: { module: string; action: string };
+}) {
   const { isAuthenticated, authChecked, user } = useUserStore();
+  const { can, loaded: permissionsLoaded } = usePermissionStore();
 
   // The httpOnly cookie isn't JS-readable, so there's no way to know
   // synchronously on first render whether this is a logged-in user
@@ -111,11 +125,18 @@ function ProtectedRoute({ children, roles }: { readonly children: React.ReactNod
   if (!authChecked) return null;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (roles && user && !roles.includes(user.role)) return <Navigate to="/feed" replace />;
+  // Only role='admin' users go through the fine-grained permission check —
+  // vendors/users never carry RBAC permissions at all.
+  if (requiredPermission && user?.role === "admin") {
+    if (!permissionsLoaded) return null;
+    if (!can(requiredPermission.module, requiredPermission.action)) return <AccessDenied />;
+  }
   return <>{children}</>;
 }
 
 export default function App() {
   const { setAuthChecked } = useUserStore();
+  const { fetchPermissions, reset: resetPermissions } = usePermissionStore();
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -150,8 +171,10 @@ export default function App() {
           emailAlerts: u.email_alerts,
           pushEnabled: u.push_enabled,
         });
+        if (u.role === "admin") fetchPermissions();
       } else {
         setAuthChecked(null);
+        resetPermissions();
       }
     }).catch(() => setAuthChecked(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,6 +249,14 @@ export default function App() {
             element={
               <Layout>
                 <Leaderboard />
+              </Layout>
+            }
+          />
+          <Route
+            path="/group-deals"
+            element={
+              <Layout>
+                <GroupDeals />
               </Layout>
             }
           />
@@ -403,6 +434,16 @@ export default function App() {
             }
           />
           <Route
+            path="/vendor/create-group-deal"
+            element={
+              <ProtectedRoute roles={["vendor", "admin"]}>
+                <Layout>
+                  <CreateGroupDeal />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/vendor/banner-ads"
             element={
               <ProtectedRoute roles={["vendor", "admin"]}>
@@ -446,7 +487,7 @@ export default function App() {
           <Route
             path="/admin/dashboard"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "dashboard", action: "view" }}>
                 <Layout>
                   <AdminDashboard />
                 </Layout>
@@ -456,7 +497,7 @@ export default function App() {
           <Route
             path="/admin/analytics"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "analytics", action: "view" }}>
                 <Layout>
                   <AdminAnalytics />
                 </Layout>
@@ -466,7 +507,7 @@ export default function App() {
           <Route
             path="/admin/vendor-requests"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "vendor_requests", action: "view" }}>
                 <Layout>
                   <VendorRequests />
                 </Layout>
@@ -476,7 +517,7 @@ export default function App() {
           <Route
             path="/admin/support-tickets"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "support_tickets", action: "view" }}>
                 <Layout>
                   <AdminSupportTickets />
                 </Layout>
@@ -486,7 +527,7 @@ export default function App() {
           <Route
             path="/admin/banner-ads"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "banner_ads", action: "view" }}>
                 <Layout>
                   <AdminBannerAds />
                 </Layout>
@@ -496,7 +537,7 @@ export default function App() {
           <Route
             path="/admin/fraud"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "fraud", action: "view" }}>
                 <Layout>
                   <FraudDashboard />
                 </Layout>
@@ -506,7 +547,7 @@ export default function App() {
           <Route
             path="/admin/users"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "users", action: "view" }}>
                 <Layout>
                   <AdminUsers />
                 </Layout>
@@ -516,7 +557,7 @@ export default function App() {
           <Route
             path="/admin/users/:id"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "users", action: "view" }}>
                 <Layout>
                   <AdminUserDetail />
                 </Layout>
@@ -526,7 +567,7 @@ export default function App() {
           <Route
             path="/admin/all-offers"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "offers", action: "view" }}>
                 <Layout>
                   <AdminOffers />
                 </Layout>
@@ -536,7 +577,7 @@ export default function App() {
           <Route
             path="/admin/vendors"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "vendors", action: "view" }}>
                 <Layout>
                   <AdminVendors />
                 </Layout>
@@ -546,7 +587,7 @@ export default function App() {
           <Route
             path="/admin/vendors/:id"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "vendors", action: "view" }}>
                 <Layout>
                   <AdminVendorDetail />
                 </Layout>
@@ -556,7 +597,7 @@ export default function App() {
           <Route
             path="/admin/spotlight"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "spotlight", action: "view" }}>
                 <Layout>
                   <AdminSpotlight />
                 </Layout>
@@ -566,7 +607,7 @@ export default function App() {
           <Route
             path="/admin/reviews"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "reviews", action: "view" }}>
                 <Layout>
                   <AdminReviews />
                 </Layout>
@@ -576,7 +617,7 @@ export default function App() {
           <Route
             path="/admin/group-deals"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "group_deals", action: "view" }}>
                 <Layout>
                   <AdminGroupDeals />
                 </Layout>
@@ -586,7 +627,7 @@ export default function App() {
           <Route
             path="/admin/security-logs"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "security_logs", action: "view" }}>
                 <Layout>
                   <AdminSecurityLogs />
                 </Layout>
@@ -596,7 +637,7 @@ export default function App() {
           <Route
             path="/admin/payments"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "payments", action: "view" }}>
                 <Layout>
                   <AdminPayments />
                 </Layout>
@@ -606,7 +647,7 @@ export default function App() {
           <Route
             path="/admin/notification-templates"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "notification_templates", action: "view" }}>
                 <Layout>
                   <AdminNotificationTemplates />
                 </Layout>
@@ -616,7 +657,7 @@ export default function App() {
           <Route
             path="/admin/leaderboard"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "leaderboard", action: "view" }}>
                 <Layout>
                   <AdminLeaderboard />
                 </Layout>
@@ -626,7 +667,7 @@ export default function App() {
           <Route
             path="/admin/featured-offers"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "featured_offers", action: "view" }}>
                 <Layout>
                   <AdminFeaturedOffers />
                 </Layout>
@@ -636,7 +677,7 @@ export default function App() {
           <Route
             path="/admin/feed-tuning"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "feed_tuning", action: "view" }}>
                 <Layout>
                   <AdminFeedTuning />
                 </Layout>
@@ -646,7 +687,7 @@ export default function App() {
           <Route
             path="/admin/categories"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "categories", action: "view" }}>
                 <Layout>
                   <AdminCategories />
                 </Layout>
@@ -656,7 +697,7 @@ export default function App() {
           <Route
             path="/admin/subscriptions"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "subscriptions", action: "view" }}>
                 <Layout>
                   <AdminSubscriptions />
                 </Layout>
@@ -666,7 +707,7 @@ export default function App() {
           <Route
             path="/admin/site-settings"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "site_settings", action: "view" }}>
                 <Layout>
                   <AdminSiteSettings />
                 </Layout>
@@ -676,9 +717,40 @@ export default function App() {
           <Route
             path="/admin/notification-settings"
             element={
-              <ProtectedRoute roles={["admin"]}>
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "notification_settings", action: "view" }}>
                 <Layout>
                   <AdminNotificationSettings />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/employees"
+            element={
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "employees", action: "view" }}>
+                <Layout>
+                  <EmployeeOnboarding />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/roles"
+            element={
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "roles_permissions", action: "view" }}>
+                <Layout>
+                  <RoleManagement />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/danger-zone"
+            element={
+              <ProtectedRoute roles={["admin"]}>
+                <Layout>
+                  <DangerZone />
                 </Layout>
               </ProtectedRoute>
             }
