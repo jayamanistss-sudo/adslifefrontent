@@ -66,6 +66,10 @@ function timeLeft(until?: string) {
   return hrs > 0 ? `${hrs}h left` : 'Ending soon';
 }
 
+function hostOf(url: string): string {
+  try { return new URL(url).host.replace(/^www\./, ''); } catch { return url; }
+}
+
 function fmtDate(d?: string) {
   if (!d) return '';
   return new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
@@ -616,14 +620,42 @@ export default function OfferDetail() {
         )}
       </div>
 
+      {/* ── Found-online notice (offer discovered on the shop's own site) ── */}
+      {offer.source === 'web' && (
+        <div className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex gap-3">
+          <span className="tone-gray w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0">
+            <Globe size={17} />
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="font-medium text-[var(--text)]">Found online</p>
+            <p className="text-[var(--text-secondary)] mt-0.5">
+              AdsLife found this offer on {offer.businessName ?? 'the shop'}'s website
+              {offer.sourceUrl && <> (<span className="break-all">{hostOf(offer.sourceUrl)}</span>)</>}
+              {offer.sourceCheckedAt && <>, last checked {fmtDate(offer.sourceCheckedAt)}</>}.
+              {offer.vendorClaimed === false ? " The shop hasn't joined AdsLife yet, so" : ' The shop didn\'t post it here, so'} terms may differ. Please confirm with the shop before you visit.
+            </p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {offer.sourceUrl && (
+                <a href={offer.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-secondary btn-sm">
+                  <ExternalLink size={14} /> View on shop's website
+                </a>
+              )}
+              <button onClick={() => setReportOpen(true)} className="btn btn-ghost btn-sm">
+                <Flag size={14} /> Report wrong offer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Two-column grid on desktop ─────────────────────────────────── */}
       <div className="md:grid md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_360px] md:gap-4">
 
         {/* LEFT column */}
         <div className="space-y-3">
 
-          {/* Redeem online */}
-          {offer.redeemUrl && (
+          {/* Redeem online (web-found offers link to the source in the notice above) */}
+          {offer.redeemUrl && offer.source !== 'web' && (
             <a href={offer.redeemUrl} target="_blank" rel="noopener noreferrer"
               onClick={() => { recordEngagement('redeem'); if (offer.couponCode) handleCopy(); }}
               className="flex items-center gap-4 gradient-bg text-white px-5 py-4 rounded-2xl shadow-lg shadow-[var(--primary)]/20 hover:opacity-95 transition-opacity group">
@@ -789,12 +821,14 @@ export default function OfferDetail() {
                   <ExternalLink size={11} className="text-[var(--text-muted)]" />
                 </a>
               )}
+              {offer.source !== 'web' && (
               <button onClick={showInStoreCode} disabled={codeBusy}
                 className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-[var(--surface-2)] transition-colors">
                 <QrCode size={14} className="text-[var(--primary)] flex-shrink-0" />
                 <span className="text-sm font-semibold text-[var(--text)] flex-1 text-left">{codeBusy ? 'Getting your code…' : 'Show in-store code'}</span>
                 <ChevronRight size={13} className="text-[var(--text-muted)]" />
               </button>
+              )}
               <button onClick={handleDirections}
                 className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-[var(--surface-2)] transition-colors">
                 <Navigation size={14} className="text-[var(--primary)] flex-shrink-0" />

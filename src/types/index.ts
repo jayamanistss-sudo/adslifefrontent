@@ -74,6 +74,12 @@ export interface Offer {
   vendorCategory?: string;
   vendorDescription?: string;
   vendorBadgeTier?: 'none' | 'standard' | 'premium';
+  /** 'web' = found on the shop's own website by AdsLife (not posted by the shop). */
+  source?: 'vendor' | 'web';
+  sourceUrl?: string;
+  sourceCheckedAt?: string;
+  /** false = an AdsLife-created listing the business hasn't claimed yet. */
+  vendorClaimed?: boolean;
   distance?: number;
   score?: number;
   avgRating?: number | null;

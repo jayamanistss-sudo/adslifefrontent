@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { MapPin, Globe, Users, Store, BadgeCheck, Bell, BellOff, Star } from 'lucide-react';
+import { MapPin, Globe, Users, Store, BadgeCheck, Bell, BellOff, Star, Info, ShieldCheck, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import BackButton from '../components/BackButton';
 import OfferCard from '../components/OfferCard';
 import { DashboardSkeleton } from '../components/ui/Skeleton';
 import { ErrorState, EmptyState } from '../components/ui/EmptyState';
+import { Modal } from '../components/ui/Modal';
 import { api, endpoints } from '../utils/api';
 import { useUserStore } from '../store/useUserStore';
 import { hasSpaSessionStarted } from '../utils/spaSession';
@@ -28,7 +29,21 @@ interface VendorPublic {
   verified_badge_tier?: 'none' | 'standard' | 'premium';
   rating: number;
   review_count: number;
+  /** false = a listing AdsLife created from public info; the owner hasn't joined. */
+  is_claimed?: boolean;
 }
+
+interface MyClaim {
+  id: number;
+  status: 'pending' | 'approved' | 'rejected';
+  review_note?: string | null;
+}
+
+const CLAIM_ROLES = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'staff', label: 'Staff member' },
+];
 
 function mapApiOffer(o: any): Offer {
   return {
@@ -41,6 +56,7 @@ function mapApiOffer(o: any): Offer {
     isActive: !!o.is_active, views: Number.parseInt(o.views) || 0, clicks: Number.parseInt(o.clicks) || 0,
     saves: Number.parseInt(o.saves) || 0, createdAt: o.created_at, videoUrl: o.video_url || undefined,
     businessName: o.business_name, vendorLogo: o.vendor_logo, vendorCity: o.vendor_city,
+    source: o.source === 'web' ? 'web' : 'vendor',
   };
 }
 
@@ -53,6 +69,7 @@ export default function VendorProfile() {
   const { id } = useParams();
   const vendorId = Number(id);
   const { user } = useUserStore();
+  const navigate = useNavigate();
 
   const [vendor, setVendor] = useState<VendorPublic | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,6 +77,10 @@ export default function VendorProfile() {
   const [following, setFollowing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [followers, setFollowers] = useState(0);
+  const [myClaim, setMyClaim] = useState<MyClaim | null>(null);
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimForm, setClaimForm] = useState({ contact_name: '', phone: '', role: 'owner', message: '' });
 
   // Shop-QR scans land here as a plain https:// page load — on Android,
   // hand off to the app via the intent:// scheme, which lets the browser
@@ -120,6 +141,52 @@ export default function VendorProfile() {
         .catch(() => {});
     }
   }, [vendorId, user?.id]);
+
+  // Only unclaimed listings have a claim flow; look up this user's own claim
+  // so a pending request shows as pending instead of offering the form again.
+  const isUnclaimed = vendor?.is_claimed === false;
+  useEffect(() => {
+    if (!isUnclaimed || !user) return;
+    api.get(`/listings/${vendorId}/claim`, { skipAuthRedirect: true })
+      .then((r) => setMyClaim(r.data?.data ?? null))
+      .catch(() => setMyClaim(null));
+  }, [isUnclaimed, vendorId, user?.id]);
+
+  const claim = isUnclaimed && user ? myClaim : null;
+
+  const openClaim = () => {
+    if (!user) { navigate(`/login?redirect=/shop/${vendorId}`); return; }
+    setClaimForm((f) => ({
+      ...f,
+      contact_name: f.contact_name || user.name || '',
+      phone: f.phone || user.phone || '',
+    }));
+    setClaimOpen(true);
+  };
+
+  const submitClaim = async () => {
+    const contact_name = claimForm.contact_name.trim();
+    const phone = claimForm.phone.trim();
+    if (contact_name.length < 2) { toast.error('Enter your name'); return; }
+    if (!/^\+?[0-9 ]{10,15}$/.test(phone)) { toast.error('Enter a valid phone number'); return; }
+    setClaimBusy(true);
+    try {
+      await api.post(`/listings/${vendorId}/claim`, {
+        contact_name,
+        phone,
+        role: claimForm.role,
+        ...(claimForm.message.trim() ? { message: claimForm.message.trim() } : {}),
+      });
+      setMyClaim({ id: 0, status: 'pending' });
+      setClaimOpen(false);
+      toast.success('Request sent. Our team will call you to verify.');
+    } catch (err: any) {
+      const msg = err.response?.data?.error ?? err.response?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : msg || 'Could not send your request. Try again.');
+    } finally {
+      setClaimBusy(false);
+    }
+  };
 
   useSeoMeta(vendor ? {
     title: `${vendor.business_name} — ${humanize(vendor.category) || 'Local Deals'}${vendor.city ? ` in ${vendor.city}` : ''} | AdsLife`,
@@ -230,16 +297,96 @@ export default function VendorProfile() {
         </div>
       </motion.div>
 
+      {/* ── Unclaimed listing notice ── */}
+      {isUnclaimed && (
+        <div className="card p-4 mb-6 flex items-start gap-3 flex-wrap">
+          <Info size={18} className="text-[var(--info)] flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-[220px]">
+            <p className="text-sm font-semibold text-[var(--text)]">This business hasn't joined AdsLife yet</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+              We put this page together from public information. Offers marked "Found online" were found
+              on the shop's own website, so check with the shop before you visit.
+            </p>
+            {claim?.status === 'rejected' && (
+              <p className="text-xs text-[var(--danger)] mt-2">
+                Your last request wasn't approved{claim.review_note ? `: ${claim.review_note}` : '.'} You can send a new one.
+              </p>
+            )}
+          </div>
+          {claim?.status === 'pending' ? (
+            <span className="badge badge-neutral inline-flex items-center gap-1.5 self-center">
+              <Clock size={12} /> Claim request pending
+            </span>
+          ) : (
+            <button onClick={openClaim} className="btn btn-secondary btn-sm self-center">
+              <ShieldCheck size={15} /> Own this business? Claim it
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ── Offers ── */}
       <h2 className="font-heading font-semibold text-[var(--text)] text-sm mb-4">
         Offers from {vendor.business_name} ({offers.length})
       </h2>
       {offers.length === 0 ? (
-        <EmptyState icon="🏷️" title="No active offers" description="This vendor hasn't posted any offers yet. Follow them to get notified!" />
+        <EmptyState
+          icon="🏷️"
+          title="No active offers"
+          description={isUnclaimed
+            ? "We haven't found any current offers for this shop. Follow it to get notified when we do."
+            : "This vendor hasn't posted any offers yet. Follow them to get notified!"}
+        />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
           {offers.map((offer, i) => <OfferCard key={offer.id} offer={offer} index={i} />)}
         </div>
+      )}
+
+      {claimOpen && (
+        <Modal
+          onClose={() => !claimBusy && setClaimOpen(false)}
+          title={`Claim ${vendor.business_name}`}
+          maxWidth="max-w-md"
+          footer={
+            <div className="flex justify-end gap-2">
+              <button className="btn btn-secondary btn-sm" onClick={() => setClaimOpen(false)} disabled={claimBusy}>Cancel</button>
+              <button className="btn btn-primary btn-sm" onClick={submitClaim} disabled={claimBusy}>
+                {claimBusy ? 'Sending…' : 'Send request'}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-sm text-[var(--text-secondary)] mb-4 leading-relaxed">
+            Once we confirm you run this shop, you can post your own offers, reply to customers and see who's
+            interested, with a free 14-day Pro trial. We'll call you on this number to check.
+          </p>
+          <div className="space-y-3">
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Your name</span>
+              <input className="input mt-1 w-full" value={claimForm.contact_name} maxLength={150}
+                onChange={(e) => setClaimForm({ ...claimForm, contact_name: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Phone number</span>
+              <input className="input mt-1 w-full" inputMode="tel" placeholder="+91 98765 43210" value={claimForm.phone} maxLength={16}
+                onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Your role</span>
+              <select className="input mt-1 w-full" value={claimForm.role}
+                onChange={(e) => setClaimForm({ ...claimForm, role: e.target.value })}>
+                {CLAIM_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Anything we should know? (optional)</span>
+              <textarea className="input mt-1 w-full" rows={3} maxLength={1000} value={claimForm.message}
+                placeholder="e.g. GST number, or the best time to call"
+                onChange={(e) => setClaimForm({ ...claimForm, message: e.target.value })} />
+            </label>
+          </div>
+        </Modal>
       )}
     </div>
   );

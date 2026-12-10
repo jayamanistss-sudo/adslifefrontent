@@ -1,6 +1,6 @@
 import { memo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Clock, Bookmark, Eye, Heart, Play, Pause, BadgeCheck, ShieldCheck, Flame, Tag } from 'lucide-react';
+import { MapPin, Clock, Bookmark, Eye, Heart, Play, Pause, BadgeCheck, ShieldCheck, Flame, Tag, Globe } from 'lucide-react';
 import type { Offer } from '../types';
 import { useUserStore } from '../store/useUserStore';
 import { useSavedStore } from '../store/useSavedStore';
@@ -157,7 +157,13 @@ function OfferCard({ offer, onSave }: Props) {
               <BadgeCheck size={14} style={{ color: offer.vendorBadgeTier === 'premium' ? 'var(--warning)' : '#1A73E8' }} />
             </span>
           )}
-          {offer.isFeatured && (
+          {offer.source === 'web' && (
+            <span title="Found on the shop's own website by AdsLife. Confirm with the shop before visiting."
+              className="tone-gray inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-medium flex-shrink-0 ml-auto">
+              <Globe size={10} /> Found online
+            </span>
+          )}
+          {offer.isFeatured && offer.source !== 'web' && (
             <span className="badge badge-accent text-[11px] flex-shrink-0 ml-auto hidden sm:inline-flex">
               <ShieldCheck size={11} /> Trusted
             </span>

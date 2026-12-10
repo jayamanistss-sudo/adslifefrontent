@@ -136,6 +136,7 @@ function mapRailOffer(o: any): Offer {
     saves: Number.parseInt(o.saves) || 0, createdAt: o.created_at, videoUrl: o.video_url || undefined,
     businessName: o.business_name, vendorLogo: o.vendor_logo, vendorCity: o.vendor_city,
     score: o.score !== undefined ? Number.parseFloat(o.score) : undefined,
+    source: o.source === 'web' ? 'web' : 'vendor',
   };
 }
 

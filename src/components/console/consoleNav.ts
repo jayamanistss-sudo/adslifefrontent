@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Activity, Users, Building2, UserPlus, Tag, Star, Sparkles, Image,
   Users2, LayoutGrid, CreditCard, Receipt, Trophy, Sliders, Bell, BellRing, MessageSquare,
   Zap, LifeBuoy, ShieldAlert, SlidersHorizontal, UserCog, KeyRound, AlertTriangle,
-  BarChart2, Flame, TrendingUp, FlaskConical, Crosshair, Wallet, Store, Layers, Calculator, RefreshCw,
+  BarChart2, Flame, Globe, TrendingUp, FlaskConical, Crosshair, Wallet, Store, Layers, Calculator, RefreshCw,
   Compass, Map as MapIcon, User, Settings,
 } from 'lucide-react';
 
@@ -78,6 +78,7 @@ export const ADMIN_NAV: ConsoleNavGroup[] = [
     title: 'Content',
     items: [
       { to: '/admin/all-offers', label: 'All offers', icon: Tag, moduleKey: 'offers' },
+      { to: '/admin/discovery', label: 'Offer discovery', icon: Globe, moduleKey: 'offers' },
       { to: '/admin/featured-offers', label: 'Featured offers', icon: Star, moduleKey: 'featured_offers' },
       { to: '/admin/spotlight', label: 'Spotlight', icon: Sparkles, moduleKey: 'spotlight' },
       { to: '/admin/banner-ads', label: 'Banner ads', icon: Image, moduleKey: 'banner_ads' },

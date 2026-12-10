@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Tag } from 'lucide-react';
+import { Tag, Globe } from 'lucide-react';
 import type { Offer } from '../types';
 
 interface Props {
@@ -36,6 +36,11 @@ export default function RailOfferCard({ offer, small = false }: Props) {
         <h3 className="text-[0.8125rem] font-medium text-[var(--text)] line-clamp-2 leading-snug">{offer.title}</h3>
         {offer.businessName && (
           <p className="text-xs text-[var(--text-secondary)] truncate">{offer.businessName}</p>
+        )}
+        {offer.source === 'web' && (
+          <span className="tone-gray self-start inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+            <Globe size={9} /> Found online
+          </span>
         )}
         {(offer.offerPrice || offer.originalPrice) ? (
           <div className="flex items-baseline gap-1.5 mt-auto pt-1">

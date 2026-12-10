@@ -86,6 +86,7 @@ import AdminBannerAds from "./pages/admin/AdminBannerAds";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminUserDetail from "./pages/admin/AdminUserDetail";
 import AdminOffers from "./pages/admin/AdminOffers";
+import AdminDiscovery from "./pages/admin/AdminDiscovery";
 import AdminVendors from "./pages/admin/AdminVendors";
 import AdminVendorDetail from "./pages/admin/AdminVendorDetail";
 import AdminSpotlight from "./pages/admin/AdminSpotlight";
@@ -560,6 +561,16 @@ export default function App() {
               <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "users", action: "view" }}>
                 <Layout>
                   <AdminUserDetail />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/discovery"
+            element={
+              <ProtectedRoute roles={["admin"]} requiredPermission={{ module: "offers", action: "view" }}>
+                <Layout>
+                  <AdminDiscovery />
                 </Layout>
               </ProtectedRoute>
             }
