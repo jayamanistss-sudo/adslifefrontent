@@ -108,6 +108,9 @@ export const endpoints = {
 
   // Vendor
   vendorDashboard: "/vendor/dashboard",
+  telegramStatus: "/telegram/status",
+  telegramLink: "/telegram/link",
+  telegramSettings: "/telegram/settings",
   vendorProfile: "/vendor/profile",
   vendorFollow: "/vendor/follow",
   vendorFollowStatus: (vendorId: number) => `/vendor/follow-status?vendor_id=${vendorId}`,

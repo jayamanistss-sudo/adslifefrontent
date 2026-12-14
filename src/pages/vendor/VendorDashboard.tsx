@@ -14,6 +14,7 @@ import BackButton from '../../components/BackButton';
 import { ErrorState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { api, endpoints } from '../../utils/api';
+import TelegramAssistantCard from '../../components/TelegramAssistantCard';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, BarChart, Bar,
@@ -439,6 +440,9 @@ export default function VendorDashboard() {
 
       {/* ── Verify in-store redemption code ──────────── */}
       <VerifyRedemptionCard />
+
+      {/* ── Telegram assistant (hidden until the bot is configured) ── */}
+      <TelegramAssistantCard />
 
       {/* ── Main content ─────────────────────────────── */}
       <div className="min-w-0">
