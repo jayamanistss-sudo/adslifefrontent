@@ -1,4 +1,4 @@
-import React, { useEffect, Component } from "react";
+import React, { useEffect, Component, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
@@ -33,78 +33,80 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, { hasError:
   }
 }
 import Layout from "./components/Layout";
+import { lazyPage } from "./utils/lazyPage";
+import PageLoading from "./components/PageLoading";
 import { useUserStore } from "./store/useUserStore";
 import { usePermissionStore } from "./store/usePermissionStore";
 import { api, endpoints } from "./utils/api";
 // Pages
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import BecomeVendor from "./pages/BecomeVendor";
-import Terms from "./pages/Terms";
-import Privacy from "./pages/Privacy";
-import DeleteAccount from "./pages/DeleteAccount";
+const Login = lazyPage(() => import("./pages/Login"));
+const Register = lazyPage(() => import("./pages/Register"));
+const ForgotPassword = lazyPage(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
+const BecomeVendor = lazyPage(() => import("./pages/BecomeVendor"));
+const Terms = lazyPage(() => import("./pages/Terms"));
+const Privacy = lazyPage(() => import("./pages/Privacy"));
+const DeleteAccount = lazyPage(() => import("./pages/DeleteAccount"));
 import Feed from "./pages/Feed";
-import GroupDeals from "./pages/GroupDeals";
-import Leaderboard from "./pages/Leaderboard";
-import Profile from "./pages/Profile";
-import Settings from "./pages/Settings";
-import OfferDetail from "./pages/OfferDetail";
-import VendorProfile from "./pages/VendorProfile";
-import OffersMap from "./pages/OffersMap";
-import CashfreeTest from "./pages/CashfreeTest";
+const GroupDeals = lazyPage(() => import("./pages/GroupDeals"));
+const Leaderboard = lazyPage(() => import("./pages/Leaderboard"));
+const Profile = lazyPage(() => import("./pages/Profile"));
+const Settings = lazyPage(() => import("./pages/Settings"));
+const OfferDetail = lazyPage(() => import("./pages/OfferDetail"));
+const VendorProfile = lazyPage(() => import("./pages/VendorProfile"));
+const OffersMap = lazyPage(() => import("./pages/OffersMap"));
+const CashfreeTest = lazyPage(() => import("./pages/CashfreeTest"));
 
 // Vendor pages
-import VendorDashboard from "./pages/vendor/VendorDashboard";
-import HeatmapAnalytics from "./pages/vendor/HeatmapAnalytics";
-import AudienceInsights from "./pages/vendor/AudienceInsights";
-import VendorReviews from "./pages/vendor/VendorReviews";
-import VendorPayments from "./pages/vendor/VendorPayments";
-import BenchmarkPage from "./pages/vendor/BenchmarkPage";
-import ROICalculator from "./pages/vendor/ROICalculator";
-import ABTestDashboard from "./pages/vendor/ABTestDashboard";
-import NeighborhoodTargeting from "./pages/vendor/NeighborhoodTargeting";
-import BudgetSuggester from "./pages/vendor/BudgetSuggester";
+const VendorDashboard = lazyPage(() => import("./pages/vendor/VendorDashboard"));
+const HeatmapAnalytics = lazyPage(() => import("./pages/vendor/HeatmapAnalytics"));
+const AudienceInsights = lazyPage(() => import("./pages/vendor/AudienceInsights"));
+const VendorReviews = lazyPage(() => import("./pages/vendor/VendorReviews"));
+const VendorPayments = lazyPage(() => import("./pages/vendor/VendorPayments"));
+const BenchmarkPage = lazyPage(() => import("./pages/vendor/BenchmarkPage"));
+const ROICalculator = lazyPage(() => import("./pages/vendor/ROICalculator"));
+const ABTestDashboard = lazyPage(() => import("./pages/vendor/ABTestDashboard"));
+const NeighborhoodTargeting = lazyPage(() => import("./pages/vendor/NeighborhoodTargeting"));
+const BudgetSuggester = lazyPage(() => import("./pages/vendor/BudgetSuggester"));
 
 // New vendor pages
-import ManageOffers from "./pages/vendor/ManageOffers";
-import EditVendorProfile from "./pages/vendor/EditVendorProfile";
-import CreateGroupDeal from "./pages/vendor/CreateGroupDeal";
-import BannerAdRequest from "./pages/vendor/BannerAdRequest";
-import SupportTickets from "./pages/vendor/SupportTickets";
-import SelectPlan from "./pages/vendor/SelectPlan";
-import RenewPlan from "./pages/vendor/RenewPlan";
+const ManageOffers = lazyPage(() => import("./pages/vendor/ManageOffers"));
+const EditVendorProfile = lazyPage(() => import("./pages/vendor/EditVendorProfile"));
+const CreateGroupDeal = lazyPage(() => import("./pages/vendor/CreateGroupDeal"));
+const BannerAdRequest = lazyPage(() => import("./pages/vendor/BannerAdRequest"));
+const SupportTickets = lazyPage(() => import("./pages/vendor/SupportTickets"));
+const SelectPlan = lazyPage(() => import("./pages/vendor/SelectPlan"));
+const RenewPlan = lazyPage(() => import("./pages/vendor/RenewPlan"));
 
 // Admin pages
-import FraudDashboard from "./pages/admin/FraudDashboard";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminAnalytics from "./pages/admin/AdminAnalytics";
-import VendorRequests from "./pages/admin/VendorRequests";
-import AdminSupportTickets from "./pages/admin/AdminSupportTickets";
-import AdminBannerAds from "./pages/admin/AdminBannerAds";
-import AdminUsers from "./pages/admin/AdminUsers";
-import AdminUserDetail from "./pages/admin/AdminUserDetail";
-import AdminOffers from "./pages/admin/AdminOffers";
-import AdminDiscovery from "./pages/admin/AdminDiscovery";
-import AdminVendors from "./pages/admin/AdminVendors";
-import AdminVendorDetail from "./pages/admin/AdminVendorDetail";
-import AdminSpotlight from "./pages/admin/AdminSpotlight";
-import AdminReviews from "./pages/admin/AdminReviews";
-import AdminGroupDeals from "./pages/admin/AdminGroupDeals";
-import AdminSecurityLogs from "./pages/admin/AdminSecurityLogs";
-import AdminPayments from "./pages/admin/AdminPayments";
-import AdminNotificationTemplates from "./pages/admin/AdminNotificationTemplates";
-import AdminLeaderboard from "./pages/admin/AdminLeaderboard";
-import AdminFeaturedOffers from "./pages/admin/AdminFeaturedOffers";
-import AdminFeedTuning from "./pages/admin/AdminFeedTuning";
-import AdminCategories from "./pages/admin/AdminCategories";
-import AdminSubscriptions from "./pages/admin/AdminSubscriptions";
-import AdminSiteSettings from "./pages/admin/AdminSiteSettings";
-import AdminNotificationSettings from "./pages/admin/AdminNotificationSettings";
-import EmployeeOnboarding from "./pages/admin/EmployeeOnboarding";
-import RoleManagement from "./pages/admin/RoleManagement";
-import DangerZone from "./pages/admin/DangerZone";
+const FraudDashboard = lazyPage(() => import("./pages/admin/FraudDashboard"));
+const AdminDashboard = lazyPage(() => import("./pages/admin/AdminDashboard"));
+const AdminAnalytics = lazyPage(() => import("./pages/admin/AdminAnalytics"));
+const VendorRequests = lazyPage(() => import("./pages/admin/VendorRequests"));
+const AdminSupportTickets = lazyPage(() => import("./pages/admin/AdminSupportTickets"));
+const AdminBannerAds = lazyPage(() => import("./pages/admin/AdminBannerAds"));
+const AdminUsers = lazyPage(() => import("./pages/admin/AdminUsers"));
+const AdminUserDetail = lazyPage(() => import("./pages/admin/AdminUserDetail"));
+const AdminOffers = lazyPage(() => import("./pages/admin/AdminOffers"));
+const AdminDiscovery = lazyPage(() => import("./pages/admin/AdminDiscovery"));
+const AdminVendors = lazyPage(() => import("./pages/admin/AdminVendors"));
+const AdminVendorDetail = lazyPage(() => import("./pages/admin/AdminVendorDetail"));
+const AdminSpotlight = lazyPage(() => import("./pages/admin/AdminSpotlight"));
+const AdminReviews = lazyPage(() => import("./pages/admin/AdminReviews"));
+const AdminGroupDeals = lazyPage(() => import("./pages/admin/AdminGroupDeals"));
+const AdminSecurityLogs = lazyPage(() => import("./pages/admin/AdminSecurityLogs"));
+const AdminPayments = lazyPage(() => import("./pages/admin/AdminPayments"));
+const AdminNotificationTemplates = lazyPage(() => import("./pages/admin/AdminNotificationTemplates"));
+const AdminLeaderboard = lazyPage(() => import("./pages/admin/AdminLeaderboard"));
+const AdminFeaturedOffers = lazyPage(() => import("./pages/admin/AdminFeaturedOffers"));
+const AdminFeedTuning = lazyPage(() => import("./pages/admin/AdminFeedTuning"));
+const AdminCategories = lazyPage(() => import("./pages/admin/AdminCategories"));
+const AdminSubscriptions = lazyPage(() => import("./pages/admin/AdminSubscriptions"));
+const AdminSiteSettings = lazyPage(() => import("./pages/admin/AdminSiteSettings"));
+const AdminNotificationSettings = lazyPage(() => import("./pages/admin/AdminNotificationSettings"));
+const EmployeeOnboarding = lazyPage(() => import("./pages/admin/EmployeeOnboarding"));
+const RoleManagement = lazyPage(() => import("./pages/admin/RoleManagement"));
+const DangerZone = lazyPage(() => import("./pages/admin/DangerZone"));
 import AccessDenied from "./pages/AccessDenied";
 
 function ProtectedRoute({
@@ -208,6 +210,7 @@ export default function App() {
             },
           }}
         />
+        <Suspense fallback={<PageLoading fullScreen />}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -769,6 +772,7 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/feed" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </ErrorBoundary>
   );

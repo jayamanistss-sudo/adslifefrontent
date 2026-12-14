@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import ConsoleShell from './console/ConsoleShell';
 import { consoleKindFor } from './console/consoleNav';
@@ -6,6 +6,7 @@ import { useUserStore } from '../store/useUserStore';
 import { useSiteSettings } from '../store/useSiteSettings';
 import { useSavedStore } from '../store/useSavedStore';
 import RequirePhoneModal from './RequirePhoneModal';
+import PageLoading from './PageLoading';
 import { api } from '../utils/api';
 import { markSpaSessionStarted } from '../utils/spaSession';
 
@@ -83,7 +84,9 @@ export default function Layout({ children }: Props) {
     <>
       <RequirePhoneModal />
       <ConsoleShell kind={consoleKind} darkMode={darkMode} onToggleDark={toggleDark}>
-        {children}
+        {/* Pages load on demand (utils/lazyPage): keep the header/sidebar up
+            and show the spinner only in the content area meanwhile. */}
+        <Suspense fallback={<PageLoading />}>{children}</Suspense>
       </ConsoleShell>
     </>
   );
