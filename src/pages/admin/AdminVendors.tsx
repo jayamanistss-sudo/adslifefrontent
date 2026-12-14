@@ -27,6 +27,9 @@ interface VendorRow {
   total_views: number;
   total_clicks: number;
   referred_by_name: string | null;
+  owner_email: string | null;
+  /** false = listing AdsLife created from public info; no owner account yet. */
+  is_claimed: boolean;
 }
 
 
@@ -39,6 +42,7 @@ export default function AdminVendors() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [plan, setPlan] = useState("");
+  const [ownership, setOwnership] = useState("");
   const [city, setCity] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -62,7 +66,7 @@ export default function AdminVendors() {
   const load = useCallback(() => {
     setLoading(true);
     api
-      .get(endpoints.adminVendors(search, status, plan, limit, offset, city, dateFrom, dateTo))
+      .get(endpoints.adminVendors(search, status, plan, limit, offset, city, dateFrom, dateTo, ownership))
       .then((r) => {
         if (r.data.success) {
           setVendors(r.data.data.vendors);
@@ -70,13 +74,13 @@ export default function AdminVendors() {
         }
       })
       .finally(() => setLoading(false));
-  }, [search, status, plan, limit, offset, city, dateFrom, dateTo]);
+  }, [search, status, plan, limit, offset, city, dateFrom, dateTo, ownership]);
 
   useEffect(() => {
     setOffset(0);
     setSelectedIds([]);
     setBulkPlan("");
-  }, [search, status, plan, city, dateFrom, dateTo]);
+  }, [search, status, plan, city, dateFrom, dateTo, ownership]);
 
   useEffect(() => {
     load();
@@ -166,9 +170,13 @@ export default function AdminVendors() {
                 <p className="font-medium text-[var(--text)] truncate max-w-32" title={v.business_name}>
                   {v.business_name}
                 </p>
-                <p className="text-xs text-[var(--text-muted)] truncate max-w-32" title={v.email}>
-                  {v.email}
-                </p>
+                {v.is_claimed === false ? (
+                  <span className="badge badge-neutral" title="Listed by AdsLife from public info. No owner account yet">Unclaimed</span>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] truncate max-w-32" title={v.owner_email ?? v.email}>
+                    {v.owner_email ?? v.email}
+                  </p>
+                )}
               </div>
             </div>
           );
@@ -350,6 +358,19 @@ export default function AdminVendors() {
             />
           </div>
           
+          <div className="flex flex-col sm:flex-row gap-3">
+          {/* Ownership filter: shops that joined vs listings AdsLife created */}
+          <select
+            className="input w-full sm:w-52 cursor-pointer"
+            value={ownership}
+            onChange={(e) => setOwnership(e.target.value)}
+            aria-label="Ownership"
+          >
+            <option value="">All vendors</option>
+            <option value="claimed">Joined (has owner)</option>
+            <option value="unclaimed">Unclaimed listings</option>
+          </select>
+
           {/* Plan filter (custom styled select) */}
           <div className="relative w-full sm:w-48">
             <select
@@ -368,6 +389,7 @@ export default function AdminVendors() {
                 <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
               </svg>
             </div>
+          </div>
           </div>
         </div>
 

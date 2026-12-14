@@ -15,7 +15,7 @@ interface OfferRow {
   views: number; clicks: number; saves: number;
   current_redemptions: number; max_redemptions: number;
   valid_from: string | null; valid_until: string | null; created_at: string;
-  business_name: string; vendor_id: number; vendor_email: string; vendor_status: string;
+  business_name: string; vendor_id: number; vendor_email: string | null; vendor_status: string;
 }
 
 const VENDOR_STATUS_OPTIONS = [
@@ -136,7 +136,7 @@ export default function AdminOffers() {
                 {o.business_name}
               </p>
               <p className="text-xs text-[var(--text-muted)] truncate max-w-32" title={o.vendor_email}>
-                {o.vendor_email}
+                {o.vendor_email ?? 'Unclaimed listing'}
               </p>
               {o.vendor_status !== 'approved' && (
                 <span className="text-[10px] font-semibold text-red-500 capitalize">{o.vendor_status.replace('_', ' ')}</span>

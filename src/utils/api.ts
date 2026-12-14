@@ -269,8 +269,8 @@ export const endpoints = {
     `/admin/offers?search=${encodeURIComponent(search)}&category=${category}&status=${status}&limit=${limit}&offset=${offset}&vendorStatus=${vendorStatus}`,
   adminOfferAction: (id: number) => `/admin/offers/${id}`,
   adminOfferEdit: (id: number) => `/admin/offers/${id}/edit`,
-  adminVendors: (search = "", status = "", plan = "", limit = 30, offset = 0, city = "", dateFrom = "", dateTo = "") =>
-    `/admin/vendors?search=${encodeURIComponent(search)}&status=${status}&plan=${plan}&limit=${limit}&offset=${offset}&city=${encodeURIComponent(city)}&dateFrom=${dateFrom}&dateTo=${dateTo}`,
+  adminVendors: (search = "", status = "", plan = "", limit = 30, offset = 0, city = "", dateFrom = "", dateTo = "", ownership = "") =>
+    `/admin/vendors?search=${encodeURIComponent(search)}&status=${status}&plan=${plan}&limit=${limit}&offset=${offset}&city=${encodeURIComponent(city)}&dateFrom=${dateFrom}&dateTo=${dateTo}&ownership=${ownership}`,
   adminVendorDetail: (id: number) => `/admin/vendors/${id}`,
   adminVendorAction: (id: number) => `/admin/vendors/${id}`,
   adminVendorsBulkPlan: "/admin/vendors/bulk-plan",

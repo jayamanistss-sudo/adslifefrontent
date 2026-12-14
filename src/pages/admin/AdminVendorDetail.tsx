@@ -122,7 +122,9 @@ export default function AdminVendorDetail() {
                 <StatusBadge status={v.status} />
               </div>
               <div className="flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
-                <span className="flex items-center gap-1"><Mail size={11} />{v.owner_email}</span>
+                {v.is_claimed === false
+                  ? <span className="badge badge-neutral">Unclaimed listing</span>
+                  : <span className="flex items-center gap-1"><Mail size={11} />{v.owner_email}</span>}
                 {v.phone && <span className="flex items-center gap-1"><Phone size={11} />{v.phone}</span>}
                 {v.city  && <span className="flex items-center gap-1"><MapPin size={11} />{v.city}</span>}
                 {v.category && <span className="flex items-center gap-1"><Tag size={11} />{v.category}</span>}
@@ -187,8 +189,8 @@ export default function AdminVendorDetail() {
           </div>
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
             {[
-              { icon: Mail,       label: 'Email',        value: v.owner_email },
-              { icon: User,       label: 'Owner Name',   value: v.owner_name },
+              { icon: Mail,       label: 'Email',        value: v.owner_email || '—' },
+              { icon: User,       label: 'Owner Name',   value: v.owner_name || (v.is_claimed === false ? 'No owner yet (unclaimed listing)' : '—') },
               { icon: Phone,      label: 'Phone',        value: v.phone || '—' },
               { icon: Tag,        label: 'Category',     value: v.category || '—' },
               { icon: MapPin,     label: 'City',         value: v.city || '—' },
@@ -271,7 +273,11 @@ export default function AdminVendorDetail() {
               )}
             </div>
           ) : (
-            <div className="p-5 text-sm text-[var(--text-muted)]">No application record found.</div>
+            <div className="p-5 text-sm text-[var(--text-muted)]">
+              {v.is_claimed === false
+                ? 'AdsLife created this listing from public info, so there is no application. Manage it in Offer discovery → Shop listings.'
+                : 'No application record found.'}
+            </div>
           )}
         </div>
       </div>
